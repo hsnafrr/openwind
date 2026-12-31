@@ -201,5 +201,13 @@ class Keys(unittest.TestCase):
             win.parse_keys("ctrl+banana")
 
 
+class Credit(unittest.TestCase):
+    def test_the_maker_is_named(self):
+        root = Path(__file__).resolve().parent.parent
+        self.assertIn("Copyright (c) 2026 Hasan Aufar", (root / "LICENSE").read_text("utf-8"))
+        for f in ("README.md", "openwind/web/index.html"):
+            self.assertIn("Made by Hasan Aufar", (root / f).read_text("utf-8"), f)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -111,3 +111,7 @@ How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Two ideas here, running commands as the model streams them and answering plain requests without a model, were learned from [Freefall](https://github.com/walidboulanouar/freefall) (MIT), which works best on the Mac. OpenWind shares no code with it.
 
 MIT licensed. The bundled fonts are under the SIL Open Font License.
+
+---
+
+**Made by Hasan Aufar.** The official OpenWind lives at [github.com/hsnafrr/openwind](https://github.com/hsnafrr/openwind). You may copy and change it, but the license asks every copy to keep the copyright notice in [LICENSE](LICENSE).
