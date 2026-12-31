@@ -1,3 +1,5 @@
+![OpenWind: talk to your Windows computer and it does the work. Made by Hasan Aufar](docs/cover.png)
+
 # OpenWind
 
 Hold a key, say what you want, and your Windows computer does it. OpenWind reads the screen, shows you what it is about to touch, and works with your real mouse and keyboard. Touch the mouse and it stops.
