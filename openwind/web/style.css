@@ -93,3 +93,4 @@ a{color:var(--mark)}
 #slash li{padding:7px 10px;border-radius:10px;cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #slash li[aria-selected=true]{background:var(--gold);color:#0A1128}
 @media (prefers-reduced-motion:no-preference){#ask{animation:rise .2s cubic-bezier(.2,.8,.2,1)}@keyframes rise{from{transform:translateY(12px);opacity:0}}}
+select{max-width:62%}
