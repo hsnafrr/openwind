@@ -29,7 +29,7 @@ Measured on an 8-thread laptop with a 1920x1200 screen:
 | Pasting 641 characters into Notepad, exactly | 0.5 s |
 | A short spoken sentence turned into text | about 0.4 s |
 | Idle: CPU | 0% |
-| Idle: memory, OpenWind and its panel window | 52 MB and 83 MB |
+| Idle: memory, OpenWind and its panel window | 53 MB and 99 MB |
 
 Claude's own thinking time comes on top for anything that is not a plain request, and depends on your connection and plan.
 

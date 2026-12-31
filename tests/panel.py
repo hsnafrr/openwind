@@ -12,6 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["OPENWIND_HOME"] = tempfile.mkdtemp(prefix="openwind-panel-")
+from PIL import ImageGrab  # noqa: E402
+
 from openwind import config, hands, win  # noqa: E402
 from openwind.__main__ import open_panel  # noqa: E402
 from openwind.app import App  # noqa: E402
@@ -34,9 +36,18 @@ for _ in range(150):
         break
     time.sleep(.1)
 check("the panel opens and connects", bool(h) and bool(app.listeners))
-time.sleep(1.5)
+time.sleep(2.5)
 win.activate(h)
-time.sleep(.4)
+time.sleep(.6)
+x0, y0, x1, y1 = win.rect(h)
+shot = ImageGrab.grab((x0 + 12, y0 + 60, x1 - 12, y1 - 12)).convert("RGB")
+shot.save(Path(os.environ["OPENWIND_HOME"]) / "panel.png")
+total, colours = shot.width * shot.height, shot.getcolors(1 << 24)
+near = lambda c, want: max(abs(a - b) for a, b in zip(c, want)) < 12  # noqa: E731
+paper = {n: sum(k for k, c in colours if near(c, v)) / total for n, v in (("ivory", (255, 252, 242)), ("navy", (10, 17, 40)))}
+gold = sum(k for k, c in colours if near(c, (212, 175, 106))) / total
+check("the panel is really drawn on the screen", max(paper.values()) > .4 and min(paper.values()) > .003 and gold > .002,
+      f"ivory {paper['ivory']:.0%}, navy {paper['navy']:.1%}, gold {gold:.1%}, picture in {os.environ['OPENWIND_HOME']}")
 t = time.perf_counter()
 app.panel(False)
 gone = (time.perf_counter() - t) * 1000

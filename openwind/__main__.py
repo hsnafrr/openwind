@@ -13,9 +13,10 @@ if sys.platform != "win32":
 from . import __version__, config, win  # noqa: E402
 
 
-# The panel shows one local page, so everything Edge starts for browsing the web is left out. That saves over 100 MB.
+# The panel shows one local page, so everything Edge starts for browsing the web is left out.
+# Do not add --in-process-gpu to save more: on some computers it leaves the window blank.
 LEAN = ["--disable-extensions", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-default-apps",
-        "--disable-component-extensions-with-background-pages", "--no-pings", "--renderer-process-limit=1", "--in-process-gpu",
+        "--disable-component-extensions-with-background-pages", "--no-pings", "--renderer-process-limit=1", "--allow-browser-signin=false",
         "--disable-features=msEdgeSidebarV2,msHubApps,msUndersideButton,Translate,msEdgeShopping,msWalletCheckout,OptimizationHints,"
         "MediaRouter,SpareRendererForSitePerProcess,msEdgeCollections,msStartupBoost"]
 
