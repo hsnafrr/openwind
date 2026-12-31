@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 """Local SQLite: memories, tasks and an audit log. Nothing leaves the computer from here."""
 import json
 import re

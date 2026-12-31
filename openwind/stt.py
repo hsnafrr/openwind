@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 """Speech to text on this computer with faster-whisper. The model is freed when idle.
 
 It writes along while you are still talking, so letting go leaves little or nothing to do.

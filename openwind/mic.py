@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 """The microphone through Windows' own waveIn: no browser permission, no extra package."""
 import ctypes as C
 import threading

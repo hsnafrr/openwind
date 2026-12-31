@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+   SPDX-License-Identifier: AGPL-3.0-only
+   Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen. */
 /* 60% sky, 30% ink, 10% gold. Gold marks only what OpenWind or you can act on. Day and night swap sky and ink. */
 @font-face{font-family:"Farnsher Display";src:url("fonts/farnsher-display.woff2") format("woff2");font-weight:100 900}
 @font-face{font-family:"Farnsher Text";src:url("fonts/farnsher-text.woff2") format("woff2");font-weight:100 900}
@@ -78,6 +81,7 @@ svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #mic{background:var(--gold);color:#0A1128;touch-action:none;box-shadow:0 0 0 calc(var(--level,0)*14px) color-mix(in srgb,var(--gold) 35%,transparent)}
 #mic.on{background:var(--ink);color:var(--gold)}
 #send{color:var(--ink)}
+a{color:var(--mark)}
 #credit{margin:7px 0 0;text-align:center;font-size:12px;color:var(--dim)}
 .under{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--dim);padding:6px 6px 0}
 .under label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}

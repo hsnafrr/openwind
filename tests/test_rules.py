@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 """Rules that must hold without a screen, a model or a network."""
 import os
 import sys
@@ -204,9 +207,13 @@ class Keys(unittest.TestCase):
 class Credit(unittest.TestCase):
     def test_the_maker_is_named(self):
         root = Path(__file__).resolve().parent.parent
-        self.assertIn("Copyright (c) 2026 Hasan Aufar", (root / "LICENSE").read_text("utf-8"))
-        for f in ("README.md", "openwind/web/index.html"):
-            self.assertIn("Made by Hasan Aufar", (root / f).read_text("utf-8"), f)
+        self.assertIn("GNU AFFERO GENERAL PUBLIC LICENSE", (root / "LICENSE").read_text("utf-8"))
+        files = [root / f for f in ("NOTICE.md", "README.md", "pyproject.toml", "tests/target.cs")]
+        for d, kinds in (("openwind", ("*.py",)), ("openwind/web", ("*.js", "*.css", "*.html")), ("tests", ("*.py",))):
+            files += [f for k in kinds for f in (root / d).glob(k)]
+        for f in files:
+            self.assertIn("Made by Hasan Aufar", f.read_text("utf-8"), f.name)
+        self.assertIn('<p id="credit">Made by Hasan Aufar</p>', (root / "openwind/web/index.html").read_text("utf-8"))
 
 
 if __name__ == "__main__":

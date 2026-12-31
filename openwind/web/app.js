@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 "use strict";
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

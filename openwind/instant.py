@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 """Requests that need no model at all: "open Calculator", "scroll down", "tab baru".
 
 match() returns command lines, or None when the request deserves a real think. It is strict on

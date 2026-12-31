@@ -1,14 +1,18 @@
+# Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "openwind-desktop"
-version = "0.3.0"
+version = "0.4.0"
 description = "Talk to your Windows computer: a local desktop agent powered by your own Claude Code"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "NOTICE.md", "openwind/web/fonts/OFL.txt"]
 authors = [{ name = "Hasan Aufar" }]
 dependencies = ["pillow>=10", "comtypes>=1.4"]
 

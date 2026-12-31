@@ -9,7 +9,7 @@ It runs on your own computer with the Claude Code login you already have. There 
 > *You Ask, I Build*, by [Hasan Aufar](https://github.com/hsnafrr).
 > OpenWind is an independent project. It is not made by, or connected to, OpenAI or Anthropic.
 
-> **Status: early version (0.3).** Mouse, stop, permissions and voice are tested on a real desktop. The safety tests use a scripted model; a few short tasks were tested with the real Claude. Long everyday tasks have hardly been tried, so expect rough edges.
+> **Status: early version (0.4).** Mouse, stop, permissions and voice are tested on a real desktop. The safety tests use a scripted model; a few short tasks were tested with the real Claude. Long everyday tasks have hardly been tried, so expect rough edges.
 
 ## Why it feels quick
 
@@ -110,8 +110,17 @@ How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Two ideas here, running commands as the model streams them and answering plain requests without a model, were learned from [Freefall](https://github.com/walidboulanouar/freefall) (MIT), which works best on the Mac. OpenWind shares no code with it.
 
-MIT licensed. The bundled fonts are under the SIL Open Font License.
+## License
+
+[GNU AGPL v3](LICENSE) with [additional terms](NOTICE.md). In short:
+
+- You may use, study, change and share OpenWind, also commercially.
+- If you share a version, or let others use it over a network, you share its source code under the same license.
+- Every version keeps **"Made by Hasan Aufar"** in the code and visible in the app.
+- A changed version says that it is changed.
+
+Versions before 0.4.0 were released under MIT. The bundled fonts are under the SIL Open Font License.
 
 ---
 
-**Made by Hasan Aufar.** The official OpenWind lives at [github.com/hsnafrr/openwind](https://github.com/hsnafrr/openwind). You may copy and change it, but the license asks every copy to keep the copyright notice in [LICENSE](LICENSE).
+**Made by Hasan Aufar.** The official OpenWind lives at [github.com/hsnafrr/openwind](https://github.com/hsnafrr/openwind).

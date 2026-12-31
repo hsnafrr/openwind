@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 """Click-through drawings on top of the desktop: a gust that flies to the target, the frame around it,
 and the pill that says what is going on. Nothing is drawn, and nothing runs, while there is nothing to show."""
 import ctypes as C

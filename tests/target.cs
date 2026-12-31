@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
 // A harmless window for the live test. It writes what happened to it into a file.
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Runtime.InteropServices;
 class Target : Form {
