@@ -1,0 +1,72 @@
+/* 60% midnight navy, 30% ivory, 10% gold. Gold only marks what SkyDive or you can act on. */
+@font-face{font-family:"Farnsher Display";src:url("fonts/farnsher-display.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Farnsher Text";src:url("fonts/farnsher-text.woff2") format("woff2");font-weight:100 900}
+:root{--ink:#0A1128;--navy:#121D3F;--navy2:#1B2853;--paper:#FFFCF2;--soft:#CFCBC0;--dim:#A3A294;--gold:#D4AF6A;--red:#F0907F;
+  --hair:rgba(255,252,242,.12);--sans:"Farnsher Text","Segoe UI",system-ui,sans-serif;--serif:"Farnsher Display",Georgia,serif;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--soft);font:15px/1.5 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;min-height:36px}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:8px}
+h1,h2{font-family:var(--serif);font-weight:400;color:var(--paper);margin:0;letter-spacing:-.01em}
+h1{font-size:25px;line-height:1.1}
+header{padding:16px 18px 6px;display:grid;grid-template-columns:1fr auto;align-items:center}
+#line{margin:2px 0 0;font-size:13px;color:var(--dim);grid-column:1;min-height:20px}
+.stop{grid-row:1/3;grid-column:2;background:var(--red);color:var(--ink);font-weight:600;border-radius:99px;padding:8px 16px}
+kbd{font:inherit;font-size:12px;opacity:.75;margin-left:4px}
+nav{display:flex;gap:2px;padding:4px 10px 0;border-bottom:1px solid var(--hair)}
+nav button{padding:6px 9px;font-size:13.5px;color:var(--dim);border-bottom:2px solid transparent}
+nav button[aria-current]{color:var(--paper);border-color:var(--gold)}
+main{flex:1;min-height:0;position:relative}
+main section{position:absolute;inset:0;overflow-y:auto;padding:16px 18px;scrollbar-width:thin;scrollbar-color:var(--navy2) transparent}
+#empty{padding-top:7vh}
+#empty h2{font-size:27px;line-height:1.15;text-wrap:balance;margin-bottom:18px}
+.try{display:block;width:100%;text-align:left;padding:11px 0;border-top:1px solid var(--hair);color:var(--soft)}
+.try:hover{color:var(--gold)}
+.me{margin:18px 0 10px auto;width:fit-content;max-width:86%;background:var(--navy2);color:var(--paper);padding:9px 14px;border-radius:16px 16px 4px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{margin:10px 0;color:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere}
+.plan{margin:10px 0;padding:0 0 0 20px;color:var(--soft)}
+.plan li{padding:2px 0}
+.plan li::marker{color:var(--gold)}
+.now{font-size:13px;color:var(--dim);overflow-wrap:anywhere;margin:3px 0}
+.end{margin:12px 0 4px;font-size:13px;color:var(--dim);border-top:1px solid var(--hair);padding-top:8px;overflow-wrap:anywhere}
+.end b{color:var(--gold);font-weight:600}
+.end.bad b{color:var(--red)}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:11px 0;border-bottom:1px solid var(--hair);display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start}
+.list b{color:var(--paper);font-weight:550;overflow-wrap:anywhere}
+.list p{grid-column:1;margin:0;font-size:13px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.list button{grid-row:1;grid-column:2;color:var(--gold);padding:0 4px;min-height:28px}
+input[type=search],select{background:var(--navy);border:1px solid var(--hair);border-radius:10px;padding:8px 12px;color:var(--paper)}
+input[type=search]{width:100%;margin-bottom:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:9px 0;border-bottom:1px solid var(--hair);min-height:54px}
+input[type=checkbox]{accent-color:var(--gold);width:18px;height:18px;margin:0}
+.dim{color:var(--dim);font-size:13px}
+.notice{margin:12px 18px 0;padding:12px 14px;background:var(--navy);border-radius:12px}
+.notice p{margin:0 0 8px;color:var(--paper)}
+.notice button,.gold{background:var(--gold);color:var(--ink);font-weight:600;border-radius:99px;padding:7px 18px}
+#ask{margin:0 12px 8px;padding:15px 16px;background:var(--paper);color:var(--ink);border-radius:16px}
+#askwhy{margin:0 0 6px;font-weight:600}
+#asktext{margin:0 0 12px;font:13.5px/1.45 var(--sans);white-space:pre-wrap;overflow-wrap:anywhere;max-height:26vh;overflow:auto}
+#askbtns{display:flex;gap:8px;justify-content:flex-end}
+#ask #deny{border:1px solid rgba(10,17,40,.35);border-radius:99px;padding:7px 16px}
+footer{padding:10px 12px 12px;border-top:1px solid var(--hair);position:relative}
+form{display:flex;align-items:flex-end;gap:8px}
+textarea{flex:1;min-width:0;resize:none;background:var(--navy);border:1px solid var(--hair);border-radius:22px;padding:10px 16px;max-height:130px;color:var(--paper);line-height:1.45}
+::placeholder{color:var(--dim);opacity:1}
+form button{width:44px;height:44px;flex:none;border-radius:50%;position:relative;display:grid;place-items:center}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;position:relative}
+#mic{background:var(--gold);color:var(--ink);touch-action:none}
+#ring{position:absolute;inset:0;border-radius:50%;background:var(--gold);opacity:.35;transform:scale(var(--level,1))}
+#mic.on{background:var(--paper)}
+#send{border:1px solid var(--hair);color:var(--paper)}
+.under{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--dim);padding:6px 4px 0}
+.under label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.under input{width:15px;height:15px}
+#hint{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#slash{position:absolute;left:12px;right:12px;bottom:100%;margin:0;padding:6px;list-style:none;background:var(--navy2);border-radius:14px;max-height:230px;overflow:auto}
+#slash li{padding:7px 10px;border-radius:9px;cursor:pointer;color:var(--paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#slash li[aria-selected=true]{background:var(--gold);color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){#ring{transition:transform .08s linear}#ask{animation:rise .18s ease-out}@keyframes rise{from{transform:translateY(10px);opacity:0}}}

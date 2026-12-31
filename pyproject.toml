@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skydive-desktop"
+version = "0.1.0"
+description = "Talk to your Windows computer: a local desktop agent powered by your own Claude Code"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Hasan Aufar" }]
+dependencies = ["pillow>=10", "comtypes>=1.4"]
+
+[project.optional-dependencies]
+voice = ["faster-whisper>=1.0"]
+
+[project.scripts]
+skydive = "skydive.__main__:main"
+
+[tool.setuptools]
+packages = ["skydive"]
+
+[tool.setuptools.package-data]
+skydive = ["web/*", "web/fonts/*"]
