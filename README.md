@@ -14,7 +14,7 @@ It runs on your own computer with the Claude Code login you already have. There 
 ## Why it feels quick
 
 - **Commands run while Claude is still writing.** Claude writes one short command per line, and each line runs the moment it is complete. Several steps fit in one reply, so there is no round trip for every click.
-- **Plain requests need no AI.** "Buka kalkulator", "scroll down", "tab baru", "kecilkan suaranya" and "cari resep di YouTube" run at once, in English or Indonesian.
+- **Plain requests need no AI.** "Open Calculator", "scroll down", "new tab", "volume down" and "search fried rice on YouTube" run at once. Indonesian works too when you type it.
 - **It writes along while you talk.** When you let go of the key, the text is usually already there.
 - **No fixed pauses.** It goes on as soon as the screen has answered.
 - **Light when idle.** The Claude engine starts when you need it and closes after 15 quiet minutes.
@@ -25,7 +25,7 @@ Measured on an 8-thread laptop with a 1920x1200 screen:
 |---|---:|
 | Your hand on the mouse until it stops | 1 to 2 ms |
 | "Scroll down", "copy", from request to finished | about 0.2 to 0.3 s |
-| "Buka kalkulator", until Calculator is in front | about 0.5 s |
+| "Open Calculator", until Calculator is in front | about 0.5 s |
 | Pasting 641 characters into Notepad, exactly | 0.5 s |
 | A short spoken sentence turned into text | about 0.4 s |
 | Idle: CPU | 0% |
@@ -41,6 +41,7 @@ Claude's own thinking time comes on top for anything that is not a plain request
 - **Asks before anything risky.** Sending, buying, deleting, publishing, installing, running commands, changing files.
 - **Uses your Claude Code skills.** Type `/` to run any skill or slash command in `~/.claude`.
 - **Remembers** facts and preferences in a local file you can read and delete.
+- **Speaks English**, and Indonesian if you choose it in Settings.
 - **Does not bluff.** "Done" only counts after it has seen the result. If it acted without proof, the panel says *Not verified*.
 
 ## Install

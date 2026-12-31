@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-let busy = false, pending = null, live = null, settings = {}, lang = localStorage.lang || "auto", spoken = "en", voiceOK = true;
+let busy = false, pending = null, live = null, settings = {}, spoken = "en", voiceOK = true;
 
 async function api(path, body) {
   const r = await fetch("/api/" + path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -38,7 +38,7 @@ const handlers = {
   state(s) {
     settings = s.settings; voiceOK = s.voice;
     for (const k of ["speak", "send_screen"]) $(k).checked = settings[k];
-    for (const k of ["model", "whisper_model", "preview_ms"]) $(k).value = settings[k];
+    for (const k of ["model", "whisper_model", "preview_ms", "language"]) $(k).value = settings[k];
     document.querySelectorAll("#mode button").forEach(b => { b.ariaPressed = String(b.dataset.mode === settings.mode); });
     setBusy(s.busy); if (s.busy) line(LABEL[s.task?.status] || "Working");
     handlers.pending(s.pending);
@@ -68,7 +68,7 @@ const handlers = {
     $("askwhy").textContent = q ? "OpenWind asks" : `Allow this? ${p.why[0].toUpperCase()}${p.why.slice(1)}.`;
     $("asktext").textContent = p.text; $("askbtns").hidden = q;
     if (q) { $("text").placeholder = "Your answer"; $("text").focus(); }
-    say(q ? p.text : spoken === "id" ? "Aku butuh izinmu dulu." : "I need your permission first.");
+    say(q ? p.text : (settings.language === "id" || settings.language === "auto" && spoken === "id") ? "Aku butuh izinmu dulu." : "I need your permission first.");
   },
   stopped(r) { hush(); line(r); },
   done(d) {
@@ -163,11 +163,10 @@ function show(tab) {
 document.querySelectorAll("nav button").forEach(b => { b.onclick = () => show(b.dataset.tab); });
 $("skillq").oninput = () => quiet(tabs.skills());
 for (const k of ["speak", "send_screen"]) $(k).onchange = e => { if (k === "speak" && !e.target.checked) hush(); quiet(act("settings", { [k]: e.target.checked })); };
-for (const k of ["model", "whisper_model"]) $(k).onchange = e => quiet(act("settings", { [k]: e.target.value }));
+for (const k of ["model", "whisper_model", "language"]) $(k).onchange = e => quiet(act("settings", { [k]: e.target.value }));
 $("preview_ms").onchange = e => quiet(act("settings", { preview_ms: +e.target.value }));
 $("theme").value = localStorage.theme || ""; $("theme").onchange = e => { localStorage.theme = e.target.value; theme(); };
 document.querySelectorAll("#mode button").forEach(b => { b.onclick = () => quiet(act("settings", { mode: b.dataset.mode })); });
-$("lang").value = lang; $("lang").onchange = e => { lang = localStorage.lang = e.target.value; };
 
 // ---- account
 function notice(text, button, fn) {
@@ -189,7 +188,7 @@ async function checkAccount() {
 function say(text) {
   if (!settings.speak || !text) return;
   hush();
-  const id = lang === "id" || (lang === "auto" && (spoken === "id" || /\b(yang|sudah|kamu|tidak|belum|dan|untuk|di|ini|itu|aku)\b/i.test(text)));
+  const id = settings.language === "id" || (settings.language === "auto" && (spoken === "id" || /\b(yang|sudah|kamu|tidak|belum|dan|untuk|di|ini|itu|aku)\b/i.test(text)));
   const u = new SpeechSynthesisUtterance(text.replace(/[*_#`]/g, "").slice(0, 700));
   u.lang = id ? "id-ID" : "en-US";
   const v = speechSynthesis.getVoices().filter(x => x.lang.replace("_", "-").startsWith(id ? "id" : "en-US"));
@@ -260,7 +259,7 @@ async function hear(blocks) {
   const pcm = new Int16Array(n); blocks.forEach((b, i) => b.forEach((x, j) => { pcm[i * 512 + j] = Math.max(-1, Math.min(1, x)) * 32767; }));
   hint("Writing down what you said");
   try {
-    const r = await fetch("/api/stt", { method: "POST", headers: { "X-Language": lang }, body: pcm.buffer }), d = await r.json();
+    const r = await fetch("/api/stt", { method: "POST", body: pcm.buffer }), d = await r.json();
     if (!r.ok) throw new Error(d.error);
     if (!d.text) return hint("I did not catch that");
     spoken = d.language; hint(""); await send(d.text);

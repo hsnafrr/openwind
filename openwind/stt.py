@@ -54,9 +54,10 @@ class Ear:
                     gc.collect()
                     return
 
-    def hear(self, pcm16, language="auto"):
+    def hear(self, pcm16, language=None):
         """16 kHz mono 16-bit samples -> (text, language)."""
         import numpy as np
+        language = language or self.cfg["language"]
         audio = np.frombuffer(pcm16, dtype="<i2").astype("float32") / 32768
         if len(audio) < 4000 or float(np.sqrt((audio ** 2).mean())) < .0008:
             return "", language
@@ -107,7 +108,7 @@ class Ear:
                 spoke = any(v > still for v in mic.levels[done:n])
                 pause = n >= 5 and max(mic.levels[n - 5:n]) < still
                 if spoke and n - done > (8 if pause else 24):
-                    text, self.language = self.hear(b"".join(mic.blocks[:n]), self.language or "auto")
+                    text, self.language = self.hear(b"".join(mic.blocks[:n]), self.language)
                     self.early, done = (n, text), n
                     if text and self.following is token and mic.on:
                         on_text(text)
@@ -128,4 +129,4 @@ class Ear:
             levels = [loudness(rest[i:i + BLOCK * 2]) for i in range(0, len(rest) - BLOCK, BLOCK * 2)]
             if text and not any(v > hush(self.levels) for v in levels):
                 return text, self.language
-        return self.hear(pcm, self.language or "auto")
+        return self.hear(pcm, self.language)

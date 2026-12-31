@@ -84,7 +84,7 @@ class App:
         return {"task": self.task, "steps": self.steps, "pending": p and {k: p[k] for k in ("id", "kind", "text", "why")},
                 "info": self.info, "skills": len(self.skills.items), "guard": self.guard.hooked,
                 "voice": self.ear.available(), "busy": self.guard.busy,
-                "settings": {k: self.cfg[k] for k in ("speak", "send_screen", "preview_ms", "model", "whisper_model", "mode")}}
+                "settings": {k: self.cfg[k] for k in ("speak", "send_screen", "preview_ms", "model", "whisper_model", "mode", "language")}}
 
     def log(self, kind, detail):
         self.store.log(self.task["id"] if self.task else None, kind, detail)

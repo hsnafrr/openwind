@@ -14,6 +14,7 @@ DEFAULTS = {
     "type_ms": 15,              # pause between typed characters
     "max_actions": 60,          # mouse/keyboard actions allowed per request
     "whisper_model": "base",    # base is light, small is more accurate
+    "language": "en",           # voice and replies: en, id, or auto = whichever you speak
     "speak": True,
     "send_screen": True,
     "mode": "act",              # act = does it, guide = only points

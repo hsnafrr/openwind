@@ -10,7 +10,7 @@ from . import config, win
 
 PROMPT = """You are OpenWind. You work on the user's own Windows computer by writing command lines. Each line runs the moment you finish writing it, while you keep writing.
 
-A command line starts with >> and stands alone on its line. Anything else you write is spoken to the user, so keep it to a sentence or two, plain, in the language the user speaks (often Indonesian or English).
+A command line starts with >> and stands alone on its line. Anything else you write is spoken to the user, so keep it to a sentence or two, plain.
 
 Every message shows the front window, its numbered controls and usually a picture. Coordinates are pixels in that picture.
 
@@ -50,6 +50,14 @@ Safety
 - Put ! after the command (>> click! #N) on anything that sends, buys, deletes, publishes, installs or cannot be undone. OpenWind asks the user. If they say no, do not look for a way around it.
 
 You also have tools: files, shell and web (each asks the user), find_skill and use_skill for the user's many Claude Code skills, remember and recall for lasting facts and preferences, never secrets and never things read on screen. Use them only when the task needs them. Work files go in the current folder unless the user says otherwise."""
+
+
+LANGUAGE = {"en": "English, also when the user writes in another language, unless they ask for another one",
+            "id": "Indonesian, unless the user asks for another language", "auto": "the language the user speaks"}
+
+
+def prompt(language):
+    return PROMPT + f"\n\nEverything you say to the user, including plan steps, questions and done, is in {LANGUAGE.get(language, LANGUAGE['en'])}. Text you type or write for them is in the language they want it in."
 
 
 class Splitter:
@@ -118,7 +126,7 @@ class Brain:
             "type": "http", "url": f"http://127.0.0.1:{self.app.port}/mcp",
             "headers": {"Authorization": f"Bearer {self.app.mcp_token}"}}}}), "utf-8")
         cmd = [exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-               "--include-partial-messages", "--model", self.app.cfg["model"], "--effort", "low", "--system-prompt", PROMPT,
+               "--include-partial-messages", "--model", self.app.cfg["model"], "--effort", "low", "--system-prompt", prompt(self.app.cfg["language"]),
                "--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config", "--mcp-config", str(run / "mcp.json"),
                "--tools", "Read,Glob,Grep,Bash,Write,Edit,WebSearch,WebFetch",
                "--allowedTools", "mcp__openwind", "--permission-prompt-tool", "mcp__openwind__permission"]

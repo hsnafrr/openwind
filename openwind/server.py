@@ -17,8 +17,7 @@ WEB = Path(__file__).parent / "web"
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 KNOCK = """<!doctype html><html lang="en"><meta charset="utf-8"><title>OpenWind</title><link rel="icon" href="data:,">
-<h1>OpenWind has its own window</h1><p>It is opening now. You can close this tab.</p>
-<p lang="id">Jendela OpenWind sedang dibuka. Tab ini boleh ditutup.</p></html>""".encode()
+<h1>OpenWind has its own window</h1><p>It is opening now. You can close this tab.</p></html>""".encode()
 
 
 def make_server(app):
@@ -168,8 +167,7 @@ def make_server(app):
             raw = self.rfile.read(size)
             try:
                 if path == "/api/stt":
-                    lang = self.headers.get("X-Language", "auto")
-                    text, lang = app.ear.hear(raw, lang)
+                    text, lang = app.ear.hear(raw)
                     return self.reply(200, {"text": text, "language": lang})
                 data = json.loads(raw or b"{}")
                 if not isinstance(data, dict):
@@ -206,13 +204,15 @@ def make_server(app):
                 for k, kind, ok in (("speak", bool, lambda v: True), ("send_screen", bool, lambda v: True),
                                     ("preview_ms", int, lambda v: 100 <= v <= 5000),
                                     ("model", str, lambda v: v in ("sonnet", "haiku", "opus")),
-                                    ("mode", str, lambda v: v in ("act", "guide")), ("whisper_model", str, lambda v: v in ("base", "small"))):
+                                    ("mode", str, lambda v: v in ("act", "guide")), ("whisper_model", str, lambda v: v in ("base", "small")),
+                                    ("language", str, lambda v: v in ("en", "id", "auto"))):
                     if k in d and type(d[k]) is kind and ok(d[k]):
-                        if k == "model" and app.cfg[k] != d[k]:
+                        if k in ("model", "language") and app.cfg[k] != d[k]:
                             if app.guard.busy:
                                 raise Refused("Stop the current task first")
                             app.brain.kill()
-                            app.info["model"] = d[k]
+                            if k == "model":
+                                app.info["model"] = d[k]
                         if k == "whisper_model" and app.cfg[k] != d[k]:
                             app.ear.model = None
                         app.cfg[k] = d[k]

@@ -59,11 +59,11 @@ try:
         time.sleep(.2)
     check("knows the installed apps", len(app.hands.apps) > 20, f"{len(app.hands.apps)} apps")
     before = set(win.windows())
-    r, ms = ask("Buka kalkulator")
+    r, ms = ask("Open Calculator")
     new = [h for h in win.windows() if h not in before]
     check("opens Calculator without a model", r["status"] == "COMPLETED" and win.title(win.user32.GetForegroundWindow()) in ("Calculator", "Kalkulator"), f"{ms} ms, {r['report']}")
     time.sleep(1)
-    r, ms = ask("tekan 7")
+    r, ms = ask("press 7")
     check("a key reaches the app", r["status"] == "COMPLETED", f"{ms} ms")
     time.sleep(.3)
     shown = [e["name"] for e in app.hands.read()]

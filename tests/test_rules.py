@@ -165,7 +165,7 @@ class Instant(unittest.TestCase):
     H.app_named = lambda name, strict=False: hands.Hands.app_named(Instant.H, name, strict)
 
     def test_plain_requests(self):
-        for said, want in {"Buka kalkulator": '>> open "Calculator"', "tolong buka notepad dong.": '>> open "Notepad"', "open Chrome please": '>> open "Google Chrome"',
+        for said, want in {"Open Calculator": '>> open "Calculator"', "volume down": ">> media volumedown", "new tab": ">> press ctrl+t", "search fried rice on YouTube": '>> url "https://www.youtube.com/results?search_query=fried+rice"', "Buka kalkulator": '>> open "Calculator"', "tolong buka notepad dong.": '>> open "Notepad"', "open Chrome please": '>> open "Google Chrome"',
                            "buka calculatur": '>> open "Calculator"', "scroll down": ">> scroll down 5", "gulir ke atas sedikit": ">> scroll up 2", "Lagi": ">> scroll down 5", "tab baru": ">> press ctrl+t",
                            "press ctrl+s": ">> press ctrl+s", "tekan ctrl shift t": ">> press ctrl+shift+t", 'ketik "Halo Dunia"': '>> type "Halo Dunia"',
                            "buka tokopedia.com": '>> url "tokopedia.com"', "open youtube": '>> url "https://youtube.com"', "Kecilkan suaranya": ">> media volumedown",
