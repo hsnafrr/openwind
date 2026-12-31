@@ -1,20 +1,22 @@
-"""Settings and paths. Everything SkyDive stores lives in ~/.skydive."""
+"""Settings and paths. Everything OpenWind stores lives in ~/.openwind."""
 import json
 import os
 import shutil
 from pathlib import Path
 
-HOME = Path(os.environ.get("SKYDIVE_HOME") or Path.home() / ".skydive")
+HOME = Path(os.environ.get("OPENWIND_HOME") or Path.home() / ".openwind")
 DEFAULTS = {
-    "port": 4777,
+    "port": 4787,
     "model": "sonnet",
     "claude_path": "",          # empty = find it automatically
     "use_api_key": False,       # False = never pass ANTHROPIC_API_KEY, so your plan login is used
-    "preview_ms": 900,          # how long the highlight shows before a click
+    "preview_ms": 350,          # how long the target is shown before a click
+    "type_ms": 15,              # pause between typed characters
     "max_actions": 60,          # mouse/keyboard actions allowed per request
     "whisper_model": "base",    # base is light, small is more accurate
     "speak": True,
     "send_screen": True,
+    "mode": "act",              # act = does it, guide = only points
     "extra_skill_dirs": [],
 }
 

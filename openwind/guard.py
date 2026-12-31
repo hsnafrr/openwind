@@ -1,7 +1,7 @@
 """The emergency brake.
 
 Low-level hooks see every mouse and keyboard event before apps do. Events that do
-not carry SkyDive's stamp came from a human (or another program) and stop the task.
+not carry OpenWind's stamp came from a human (or another program) and stop the task.
 """
 import ctypes as C
 import threading
@@ -16,6 +16,7 @@ win.user32.SetWindowsHookExW.argtypes = [C.c_int, HOOK, W.HINSTANCE, W.DWORD]
 win.user32.SetWindowsHookExW.restype = C.c_void_p
 win.user32.CallNextHookEx.argtypes = [C.c_void_p, C.c_int, W.WPARAM, W.LPARAM]
 win.user32.CallNextHookEx.restype = LRESULT
+win.user32.GetAsyncKeyState.restype = C.c_short
 
 
 class MSLL(C.Structure):
@@ -35,11 +36,13 @@ class Stopped(Exception):
 class Guard:
     JITTER = 6  # pixels; below this a bumped desk is not a human
 
-    def __init__(self, on_stop):
+    def __init__(self, on_stop, on_talk=lambda down: None):
+        self.on_talk = on_talk
+        self.talking = False
         self.on_stop = on_stop
         self.stopped = threading.Event()
         self.busy = False      # a request is running: Esc works
-        self.armed = False     # SkyDive holds the mouse: any touch works
+        self.armed = False     # OpenWind holds the mouse: any touch works
         self.anchor = win.cursor()
         self.last_human = 0.0
         self.reason = ""
@@ -67,6 +70,17 @@ class Guard:
             self.stop("You pressed Esc")
         elif self.armed:
             self.stop("You touched the keyboard")
+
+    def talk_key(self, down):
+        """Hold Ctrl+Alt+Space to talk. Returns True when the key belongs to OpenWind."""
+        held = lambda vk: win.user32.GetAsyncKeyState(vk) & 0x8000
+        if down and not self.talking and not (held(0x11) and held(0x12)):
+            return False
+        if down == self.talking:
+            return self.talking
+        self.talking = down
+        threading.Thread(target=self.on_talk, args=(down,), daemon=True).start()
+        return True
 
     # ---- control ---------------------------------------------------------------
     def begin(self):
@@ -100,10 +114,10 @@ class Guard:
         self.stopped.wait(seconds)
         self.check()
 
-    def arm(self, still=0.6, limit=20):
+    def arm(self, still=0.35, limit=20):
         """Take the mouse only once the human has let go of it."""
         if not self.hooked:
-            raise Stopped("The emergency stop is not active, so SkyDive will not touch the mouse")
+            raise Stopped("The emergency stop is not active, so OpenWind will not touch the mouse")
         self.check()
         if self.armed:
             return
@@ -111,7 +125,7 @@ class Guard:
         while time.monotonic() - self.last_human < still:
             if time.monotonic() > end:
                 raise Stopped("You are still using the mouse")
-            self.sleep(0.05)
+            self.sleep(0.02)
         self.anchor = win.cursor()
         self.armed = True
 
@@ -127,9 +141,13 @@ class Guard:
             return win.user32.CallNextHookEx(None, code, wp, lp)
 
         def on_key(code, wp, lp):
-            if code == 0 and wp in (0x100, 0x104):
+            if code == 0:
                 e = C.cast(lp, C.POINTER(KBLL)).contents
-                self.key(e.vk, e.extra == win.MAGIC)
+                down = wp in (0x100, 0x104)
+                if e.vk == 0x20 and self.talk_key(down):
+                    return 1  # Ctrl+Alt+Space is ours: apps never see the space
+                if down:
+                    self.key(e.vk, e.extra == win.MAGIC)
             return win.user32.CallNextHookEx(None, code, wp, lp)
 
         self._refs = HOOK(on_mouse), HOOK(on_key)

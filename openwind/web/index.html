@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SkyDive panel</title>
+<title>OpenWind panel</title>
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="fresh">
+<canvas id="wind" aria-hidden="true"></canvas>
 <header>
-  <h1>SkyDive</h1>
+  <h1>OpenWind</h1>
   <p id="line" role="status">Connecting</p>
-  <button id="stop" class="stop" hidden>Stop <kbd>Esc</kbd></button>
+  <button id="stop" hidden>Stop <kbd>Esc</kbd></button>
 </header>
 <nav aria-label="Sections">
   <button data-tab="talk" aria-current="page">Talk</button>
@@ -20,16 +21,17 @@
   <button data-tab="history">History</button>
   <button data-tab="settings">Settings</button>
 </nav>
-<div id="notice" class="notice" hidden><p></p><button></button></div>
+<div id="notice" hidden><p></p><button></button></div>
 
 <main>
   <section id="talk">
     <div id="log" aria-live="polite">
       <div id="empty">
         <h2>What should we do on this screen?</h2>
-        <button class="try">Open Notepad and write a shopping list for fried rice</button>
+        <p>Hold <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> in any app and say it.</p>
+        <button class="try">Buka kalkulator</button>
         <button class="try">What am I looking at right now?</button>
-        <button class="try">Buka kalkulator dan hitung 128 x 46</button>
+        <button class="try">Open Notepad and write a shopping list for fried rice</button>
       </div>
     </div>
   </section>
@@ -42,30 +44,37 @@
   <section id="settings" hidden>
     <label class="row"><span>Read replies aloud</span><input type="checkbox" id="speak"></label>
     <label class="row"><span>Send my screen with each message</span><input type="checkbox" id="send_screen"></label>
+    <label class="row"><span>Look</span><select id="theme"><option value="">Same as Windows</option><option value="day">Day</option><option value="night">Night</option></select></label>
     <label class="row"><span>Voice language</span><select id="lang"><option value="auto">Auto</option><option value="id">Indonesia</option><option value="en">English</option></select></label>
-    <label class="row"><span>Speech recognition</span><select id="whisper_model"><option value="base">Light</option><option value="small">Accurate, about 4x slower</option></select></label>
+    <label class="row"><span>Speech recognition</span><select id="whisper_model"><option value="base">Fast</option><option value="small">Accurate, slower</option></select></label>
     <label class="row"><span>Claude model</span><select id="model"><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option><option value="opus">Opus</option></select></label>
-    <label class="row"><span>Highlight before a click</span><select id="preview_ms"><option value="500">0.5 s</option><option value="900">0.9 s</option><option value="1500">1.5 s</option><option value="2500">2.5 s</option></select></label>
+    <label class="row"><span>Show the target before a click</span><select id="preview_ms"><option value="200">0.2 s</option><option value="350">0.35 s</option><option value="900">0.9 s</option><option value="2000">2 s</option></select></label>
     <p id="account" class="dim"></p>
-    <p class="dim">Your voice is turned into text on this computer. Screenshots and text go to Claude through your own account.</p>
+    <p class="dim">Your voice is turned into text on this computer. Screenshots and text go to Claude through your own account. Password manager windows are blacked out first.</p>
   </section>
 </main>
 
 <div id="ask" role="alertdialog" aria-labelledby="askwhy" hidden>
   <p id="askwhy"></p>
   <pre id="asktext"></pre>
-  <div id="askbtns"><button id="deny">Don't allow</button><button id="allow" class="gold">Allow once</button></div>
+  <div id="askbtns"><button id="deny">Don't allow</button><button id="allow">Allow once</button></div>
 </div>
 
 <footer>
   <ul id="slash" hidden></ul>
   <form id="form">
-    <button type="button" id="mic" aria-label="Hold to talk" title="Hold to talk"><i id="ring"></i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
     <textarea id="text" rows="1" placeholder="Type, or / for a skill" aria-label="Message"></textarea>
-    <button id="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    <button id="send" aria-label="Send" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    <button type="button" id="mic" aria-label="Hold to talk" title="Hold to talk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
   </form>
-  <div class="under"><label><input type="checkbox" id="free"> Hands-free</label><span id="hint">Hold the mic to talk</span><button id="new">New chat</button></div>
+  <div class="under">
+    <div id="mode" role="group" aria-label="What OpenWind may do"><button data-mode="act">Do it</button><button data-mode="guide">Show me</button></div>
+    <span id="hint" role="status"></span>
+    <label><input type="checkbox" id="free"> Hands-free</label>
+    <button id="new">New</button>
+  </div>
 </footer>
+<script src="/wind.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

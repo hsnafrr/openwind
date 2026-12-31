@@ -3,12 +3,14 @@ import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-os.environ.setdefault("SKYDIVE_HOME", tempfile.mkdtemp())
-from skydive import guard, risk, skills, store, win  # noqa: E402
+os.environ.setdefault("OPENWIND_HOME", tempfile.mkdtemp())
+from openwind import brain, guard, hands, instant, risk, skills, store, win  # noqa: E402
 
 NOTE = {"title": "Untitled - Notepad", "process": "notepad.exe"}
 WA = {"title": "WhatsApp", "process": "whatsapp.exe"}
@@ -135,22 +137,61 @@ class Brake(unittest.TestCase):
             g.arm()
 
 
+class Lines(unittest.TestCase):
+    def test_parse(self):
+        self.assertEqual(hands.parse(">> click #4"), ("click", False, ["#4"]))
+        self.assertEqual(hands.parse('>> click! 10 20 "Send"'), ("click", True, ["10", "20", "Send"]))
+        self.assertEqual(hands.parse(r'>> type "a \"b\"\nc"')[2], ['a "b"\nc'])
+        self.assertEqual(hands.parse(r'>> type "C:\Users\me"')[2], [r"C:\Users\me"])
+        self.assertIsInstance(hands.parse('>> click "4"')[2][0], hands.Quoted)
+        for bad in ("click #4", ">>", "> > click"):
+            with self.assertRaises(hands.Refused):
+                hands.parse(bad)
+
+    def test_streamed_text_and_commands_are_told_apart(self):
+        whole = 'Oke, 3 > 2.\n>> open "Notepad"\n\n>> type "a >> b"\nSelesai ya.'
+        for size in (1, 2, 3, 7, 400):
+            text, lines = [], []
+            s = brain.Splitter(text.append, lines.append)
+            for i in range(0, len(whole), size):
+                s.feed(whole[i:i + size])
+            s.flush()
+            self.assertEqual(lines, ['>> open "Notepad"', '>> type "a >> b"'], size)
+            self.assertEqual("".join(text), "Oke, 3 > 2.\nSelesai ya.", size)
+
+
+class Instant(unittest.TestCase):
+    H = SimpleNamespace(scrolled=("down", 5), ALIAS=hands.Hands.ALIAS, apps={"Calculator": "c", "Notepad": "n", "Google Chrome": "g", "Word": "w", "WordPad": "p"})
+    H.app_named = lambda name, strict=False: hands.Hands.app_named(Instant.H, name, strict)
+
+    def test_plain_requests(self):
+        for said, want in {"Buka kalkulator": '>> open "Calculator"', "tolong buka notepad dong.": '>> open "Notepad"', "open Chrome please": '>> open "Google Chrome"',
+                           "buka calculatur": '>> open "Calculator"', "scroll down": ">> scroll down 5", "gulir ke atas sedikit": ">> scroll up 2", "Lagi": ">> scroll down 5", "tab baru": ">> press ctrl+t",
+                           "press ctrl+s": ">> press ctrl+s", "tekan ctrl shift t": ">> press ctrl+shift+t", 'ketik "Halo Dunia"': '>> type "Halo Dunia"',
+                           "buka tokopedia.com": '>> url "tokopedia.com"', "open youtube": '>> url "https://youtube.com"', "Kecilkan suaranya": ">> media volumedown",
+                           "cari resep nasi goreng di youtube": '>> url "https://www.youtube.com/results?search_query=resep+nasi+goreng"',
+                           "search google for hujan hari ini": '>> url "https://www.google.com/search?q=hujan+hari+ini"'}.items():
+            self.assertEqual(instant.match(said, self.H), [want], said)
+
+    def test_anything_more_goes_to_the_model(self):
+        for said in ("Buka kalkulator dan hitung 128 x 46", "open Notepad and write a list", "buka email dari Budi", "open the second result", "what is on my screen?",
+                     "press the send button", "type hello to Budi", "delete this", "scroll to the comments", "press win+r", "press delete", "buka notepad lalu tulis halo",
+                     "save it as report", "back up my files", "", "open report.exe"):
+            self.assertIsNone(instant.match(said, self.H), said)
+
+
 class OwnPanel(unittest.TestCase):
-    def test_refuses_its_own_panel_before_hiding_it(self):
-        from types import SimpleNamespace as NS
-        from unittest import mock
-        from skydive.tools import Tools
-        hidden = []
-        app = NS(guard=NS(check=lambda: None), overlay=NS(clear_target=lambda: None), log=lambda *a: None,
-                 is_panel=lambda h: h == 7, panel=hidden.append, cfg={"max_actions": 5})
-        t = Tools(app)
-        with mock.patch.object(win, "window_at", lambda x, y: {"hwnd": 7}), mock.patch.object(win, "mouse_event") as sent:
-            for name, args in (("click", dict(x=5, y=5, target="Allow once")), ("scroll", dict(x=5, y=5, amount=1)),
-                               ("drag", dict(x1=5, y1=5, x2=9, y2=9, target="x"))):
-                out = t.call(name, args)
-                self.assertTrue(out["isError"] and "own panel" in out["content"][0]["text"], name)
+    def test_refuses_its_own_panel(self):
+        app = SimpleNamespace(guard=SimpleNamespace(check=lambda: None, sleep=lambda s: None), is_panel=lambda h: h == 7, panel=lambda v: None, cfg={"max_actions": 5, "mode": "act"})
+        h = hands.Hands.__new__(hands.Hands)
+        h.app = app
+        h.reset()
+        with mock.patch.object(win, "window_at", lambda x, y: {"hwnd": 7}), mock.patch.object(win, "rect", lambda _: (0, 0, 9, 9)), mock.patch.object(win, "mouse_event") as sent:
+            for line in ('>> click 5 5 "Allow once"', ">> scroll down 1 5 5", ">> drag 5 5 9 9"):
+                with self.assertRaisesRegex(hands.Refused, "own panel"):
+                    h.run(line)
         sent.assert_not_called()
-        self.assertEqual((hidden, t.actions), ([False] * 3, 0))
+        self.assertEqual(h.actions, 0)
 
 
 class Keys(unittest.TestCase):

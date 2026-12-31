@@ -1,51 +1,64 @@
-# SkyDive
+# OpenWind
 
-Talk to your Windows computer. SkyDive looks at your screen, draws an arrow at what it wants to click, then does the work with your mouse and keyboard. Touch the mouse and it stops.
+Hold a key, say what you want, and your Windows computer does it. OpenWind reads the screen, shows you what it is about to touch, and works with your real mouse and keyboard. Touch the mouse and it stops.
 
-It runs on your own computer and uses the Claude Code login you already have. There is no SkyDive account, server or API key.
+It runs on your own computer with the Claude Code login you already have. There is no OpenWind account, server or API key.
 
-![The highlight SkyDive draws before a click](docs/highlight.png)
+![OpenWind frames a button before it clicks](docs/highlight.png)
 
-> Built because someone asked for it in a comment: *You Ask, I Build*, by [Hasan Aufar](https://github.com/hsnafrr).
-> SkyDive is an independent project. It is not made by, or connected to, OpenAI or Anthropic.
+> *You Ask, I Build*, by [Hasan Aufar](https://github.com/hsnafrr).
+> OpenWind is an independent project. It is not made by, or connected to, OpenAI or Anthropic.
 
-> **Status: early version (0.1).** The mouse, stop, permission and Claude Code connection are tested on a real desktop with a scripted model. Everyday use with a live model has only just begun, so expect rough edges.
+> **Status: early version (0.2).** Mouse, stop, permissions, voice and the Claude Code connection are tested on a real desktop, with a scripted model in Claude's place. Everyday use with a live model has only just begun, so expect rough edges.
+
+## Why it feels quick
+
+- **Commands run while Claude is still writing.** Claude writes one short command per line, and each line runs the moment it is complete. Several steps fit in one reply, so there is no round trip for every click.
+- **Plain requests need no AI.** "Buka kalkulator", "scroll down", "tab baru", "kecilkan suaranya" and "cari resep di YouTube" run at once, in English or Indonesian.
+- **It writes along while you talk.** When you let go of the key, the text is usually already there.
+- **No fixed pauses.** It goes on as soon as the screen has answered.
+- **Light when idle.** The Claude engine starts when you need it and closes after 15 quiet minutes.
+
+Measured on an 8-thread laptop with a 1920x1200 screen:
+
+| | |
+|---|---:|
+| Your hand on the mouse until it stops | 1 to 2 ms |
+| "Scroll down", "copy", from request to finished | about 0.2 to 0.3 s |
+| "Buka kalkulator", until Calculator is in front | about 0.5 s |
+| Pasting 641 characters into Notepad, exactly | 0.5 s |
+| A short spoken sentence turned into text | about 0.4 s |
+| Idle: CPU | 0% |
+| Idle: memory, OpenWind and its panel window | 52 MB and 83 MB |
+
+Claude's own thinking time comes on top for anything that is not a plain request, and depends on your connection and plan.
 
 ## What it does
 
-- **Sees your screen.** It takes a picture with each message and after each action. This is a series of pictures, not live video.
-- **Listens.** Hold the mic, or turn on hands-free. Speech becomes text on your computer with Whisper, in English or Indonesian.
-- **Shows its plan.** Steps first, then a highlight and arrow before every click.
-- **Works in any app**, because it uses the real mouse and keyboard.
+- **Talk from anywhere.** Hold **Ctrl + Alt + Space** in any app. Tap it to open the panel. Hands-free is there too.
+- **Shows before it acts.** A gust of wind flies to the target and frames it, with the name of what it will do.
+- **Two modes.** *Do it* works for you. *Show me* only points and explains, and never clicks.
 - **Asks before anything risky.** Sending, buying, deleting, publishing, installing, running commands, changing files.
-- **Stops at once** when you touch the mouse, press a key, or hit Esc.
 - **Uses your Claude Code skills.** Type `/` to run any skill or slash command in `~/.claude`.
 - **Remembers** facts and preferences in a local file you can read and delete.
-- **Does not bluff.** "Done" needs evidence from the screen. If it acted without proof, the panel says *Not verified*.
+- **Does not bluff.** "Done" only counts after it has seen the result. If it acted without proof, the panel says *Not verified*.
 
 ## Install
 
 You need Windows 10 or 11, Python 3.10 or newer, and [Claude Code](https://claude.com/claude-code) with a paid Claude plan. The copy inside the Claude desktop app works too.
 
+From the OpenWind folder:
+
 ```powershell
-git clone https://github.com/hsnafrr/skydive
-cd skydive
 pip install -e ".[voice]"
-skydive
+openwind
 ```
 
-Leave out `[voice]` if you only want to type. After the first install you can also double-click `SkyDive.cmd`.
+Leave out `[voice]` if you only want to type. After the first install you can also double-click `OpenWind.cmd`.
 
-The first time, press **Sign in** in the panel. It opens Claude Code's own login window. SkyDive never sees your password or token. Requests count toward your plan's normal limits, and picture-heavy tasks use them faster than chat.
+The first time, press **Sign in** in the panel. It opens Claude Code's own login window. OpenWind never sees your password or token. Requests count toward your plan's normal limits, and picture-heavy tasks use them faster than chat.
 
 The first voice message downloads the Whisper model, about 150 MB.
-
-## Try saying
-
-- "Open Notepad and write a shopping list for fried rice."
-- "What does this error mean?"
-- "Buka kalkulator dan hitung 128 kali 46."
-- `/graphify .`
 
 ## How the safety works
 
@@ -53,10 +66,11 @@ The rules are in code, so the model cannot talk its way past them.
 
 | | |
 |---|---|
-| Emergency stop | Windows input hooks mark SkyDive's own events. Any other mouse or key event cancels the task. If the hooks fail to load, mouse control stays off. |
-| Risky buttons | SkyDive reads the real name of the button from Windows. A button called "Send" asks for permission even if the model calls it "Next". |
+| Emergency stop | Windows input hooks mark OpenWind's own events. Any other mouse or key event cancels the task. If the hooks fail to load, mouse control stays off. |
+| Risky buttons | OpenWind reads the real name of the button from Windows. A button called "Send" asks for permission even if the model calls it "Next". |
 | Permission | One click allows one exact action. If the screen changes while you decide, it has to ask again. |
-| Secrets | It will not type into password fields or type things that look like keys or card numbers. |
+| Secrets | It will not type into password fields or type things that look like keys or card numbers. Windows of known password managers are blacked out of every picture. |
+| Your clipboard | Longer text is pasted. What you had copied is put back, and the pasted text is marked to stay out of the clipboard history. |
 | Text on screen | Web pages and emails are treated as information, not orders. |
 | Local server | Only your computer can reach it, and only the panel can press Allow. |
 
@@ -64,13 +78,13 @@ This lowers the risk. It does not remove it. The word list cannot know every dan
 
 ## What leaves your computer
 
-Your messages, screenshots and tool results go to Anthropic through Claude Code. Voice recordings stay on your computer. Replies are read aloud by your browser, and its "Natural" voices may send that text to Microsoft. Turn off *Read replies aloud* to avoid it.
+Your messages, screenshots, the names of the controls in the front window and tool results go to Anthropic through Claude Code. Voice recordings stay on your computer. Replies are read aloud by your browser, and its "Natural" voices may send that text to Microsoft. Turn off *Read replies aloud* to avoid it.
 
 ## Limits today
 
 - Windows only, main monitor only.
-- Each step takes a few seconds, because Claude looks at a fresh picture.
 - It cannot control windows that run as administrator.
+- If the clipboard holds something that cannot be put back exactly, text is typed key by key instead. Windows 11 Notepad can lose letters that way, and OpenWind tells the model to check.
 - Gmail and Calendar work through the screen, not through their APIs.
 
 ## Tests
@@ -78,9 +92,15 @@ Your messages, screenshots and tool results go to Anthropic through Claude Code.
 ```powershell
 python tests/test_rules.py   # rules, no screen needed
 python tests/live.py         # real Claude Code and real mouse, scripted model; hands off for a minute
-python tests/panel.py        # the panel window
+python tests/apps.py         # opens Calculator; --notepad also types into a temporary file
+python tests/panel.py        # the panel window and what it costs while idle
+python tests/voice.py        # speech, with a Windows voice as the speaker
 ```
 
 How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Thanks
+
+Two ideas here, running commands as the model streams them and answering plain requests without a model, were learned from [Freefall](https://github.com/walidboulanouar/freefall) (MIT), which works best on the Mac. OpenWind shares no code with it.
 
 MIT licensed. The bundled fonts are under the SIL Open Font License.

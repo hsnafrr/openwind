@@ -1,6 +1,6 @@
 """Reads names and positions of controls through Windows UI Automation.
 
-This is how SkyDive knows a button says "Send" without trusting the model's word for it.
+This is how OpenWind knows a button says "Send" without trusting the model's word for it.
 """
 import queue
 import threading
@@ -23,7 +23,9 @@ class UIA:
             return default
         box, done = [default], threading.Event()
         self.q.put((fn, box, done))
-        done.wait(timeout)
+        if not done.wait(timeout):
+            done.set()  # nobody is waiting any more: skip it if it has not started
+            return default
         return box[0]
 
     def _run(self):
@@ -41,7 +43,7 @@ class UIA:
         while True:
             fn, box, done = self.q.get()
             try:
-                if self.ok:
+                if self.ok and not done.is_set():
                     box[0] = fn()
             except Exception:
                 pass
@@ -73,26 +75,44 @@ class UIA:
     def focused(self):
         return self._ask(lambda: self._describe(self.a.GetFocusedElement()), 2, None)
 
-    def elements(self, hwnd, limit=140):
+    def _request(self):
+        """What to fetch, and only for controls a person could use. Asking for less is what makes it quick."""
+        a = self.a
+        req = a.CreateCacheRequest()
+        for prop in (30001, 30003, 30005, 30019, 30045, 30086):  # rectangle, type, name, is password, value, toggle
+            req.AddProperty(prop)
+        kinds = None
+        for t in CLICKABLE:
+            one = a.CreatePropertyCondition(30003, t)
+            kinds = one if kinds is None else a.CreateOrCondition(kinds, one)
+        usable = a.CreateAndCondition(a.CreatePropertyCondition(30022, False), a.CreatePropertyCondition(30016, True))
+        return a.CreateAndCondition(usable, kinds), req
+
+    def elements(self, hwnds, limit=150, timeout=1.5):
+        """Named controls of these windows, front to back, or None when the app is too slow to say."""
         def fn():
-            m, a = self.m, self.a
-            req = a.CreateCacheRequest()
-            for pid in (30001, 30003, 30005):  # rectangle, type, name
-                req.AddProperty(pid)
-            cond = a.CreateAndCondition(a.CreatePropertyCondition(30022, False), a.CreatePropertyCondition(30016, True))
-            found = a.ElementFromHandle(hwnd).FindAllBuildCache(m.TreeScope_Descendants, cond, req)
+            if not hasattr(self, "ask"):
+                self.ask = self._request()
             out, (sw, sh) = [], win.screen_size()
-            for i in range(min(found.Length, 1500)):
-                e = found.GetElement(i)
-                name, kind = (e.CachedName or "").strip(), CLICKABLE.get(e.CachedControlType)
-                r = e.CachedBoundingRectangle
-                if not kind or not (name or kind == "edit") or r.right <= r.left or r.bottom <= r.top:
-                    continue
-                cx, cy = (r.left + r.right) // 2, (r.top + r.bottom) // 2
-                if 0 <= cx < sw and 0 <= cy < sh:
-                    vx, vy = win.to_view(cx, cy)
-                    out.append(f'{kind} "{name[:90]}" at ({vx}, {vy})')
-                if len(out) >= limit:
-                    break
+            for hwnd in hwnds:
+                found = self.a.ElementFromHandle(hwnd).FindAllBuildCache(self.m.TreeScope_Descendants, *self.ask)
+                for i in range(min(found.Length, 1500)):
+                    e = found.GetElement(i)
+                    kind, r = CLICKABLE.get(e.CachedControlType), e.CachedBoundingRectangle
+                    name = " ".join((e.CachedName or "").split())
+                    cx, cy = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+                    if not kind or not (name or kind == "edit") or r.right <= r.left or r.bottom <= r.top or not (0 <= cx < sw and 0 <= cy < sh):
+                        continue
+                    item = {"kind": kind, "name": name[:120], "rect": (r.left, r.top, r.right, r.bottom), "hwnd": hwnd}
+                    if e.CachedIsPassword:
+                        item["kind"] = "password field"
+                    elif kind in ("edit", "combo"):
+                        value = e.GetCachedPropertyValue(30045)
+                        item["value"] = " ".join(value.split())[:80] if isinstance(value, str) else ""
+                    elif kind == "checkbox":
+                        item["value"] = {0: "off", 1: "on"}.get(e.GetCachedPropertyValue(30086), "")
+                    out.append(item)
+                    if len(out) >= limit:
+                        return out
             return out
-        return self._ask(fn, 6, None)
+        return self._ask(fn, timeout, None)

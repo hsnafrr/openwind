@@ -16,7 +16,7 @@ class Store:
     def __init__(self, path=None):
         config.HOME.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(path or config.HOME / "skydive.db", check_same_thread=False)
+        self.db = sqlite3.connect(path or config.HOME / "openwind.db", check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
             PRAGMA journal_mode=WAL;
@@ -25,7 +25,7 @@ class Store:
                                              session TEXT, created REAL, updated REAL);
             CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, task INTEGER, at REAL, kind TEXT, detail TEXT);
         """)
-        # Work that was running when SkyDive died is offered again, never restarted by itself.
+        # Work that was running when OpenWind died is offered again, never restarted by itself.
         self.run(f"UPDATE tasks SET status='INTERRUPTED' WHERE status IN ({','.join('?' * len(UNFINISHED))})", *UNFINISHED)
 
     def run(self, sql, *args):
@@ -44,7 +44,7 @@ class Store:
         if not content:
             raise ValueError("Nothing to remember")
         if SECRET_TEXT.search(content):
-            raise ValueError("SkyDive does not store passwords, keys or card numbers")
+            raise ValueError("OpenWind does not store passwords, keys or card numbers")
         for m in self.memories():
             if words(m["content"]) == words(content):
                 self.run("UPDATE memories SET content=?, kind=?, created=? WHERE id=?", content, kind, time.time(), m["id"])

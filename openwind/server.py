@@ -10,7 +10,7 @@ from secrets import compare_digest
 from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, config
-from .tools import Refused
+from .hands import Refused
 
 WEB = Path(__file__).parent / "web"
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; "
@@ -20,7 +20,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'
 def make_server(app):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
-        server_version, sys_version = "SkyDive", ""
+        server_version, sys_version = "OpenWind", ""
 
         def log_message(self, *_):
             pass
@@ -47,7 +47,7 @@ def make_server(app):
             return self.headers.get("Host") in (f"127.0.0.1:{app.port}", f"localhost:{app.port}")
 
         def signed_in(self):
-            c = SimpleCookie(self.headers.get("Cookie", "")).get("skydive")
+            c = SimpleCookie(self.headers.get("Cookie", "")).get("openwind")
             return bool(c) and compare_digest(c.value.encode(), app.cookie.encode())
 
         def same_origin(self):
@@ -61,9 +61,9 @@ def make_server(app):
             if url.path == "/" and "k" in parse_qs(url.query):
                 if not compare_digest(parse_qs(url.query)["k"][0].encode(), app.key.encode()):
                     return self.refuse(403, "Wrong key")
-                return self.reply(303, b"", extra=[("Location", "/"), ("Set-Cookie", f"skydive={app.cookie}; HttpOnly; SameSite=Strict; Path=/")])
+                return self.reply(303, b"", extra=[("Location", "/"), ("Set-Cookie", f"openwind={app.cookie}; HttpOnly; SameSite=Strict; Path=/")])
             if not self.signed_in():
-                return self.refuse(403, "Open SkyDive from its shortcut")
+                return self.refuse(403, "Open OpenWind from its shortcut")
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             routes = {"/api/state": app.state, "/api/tasks": app.store.tasks, "/api/memories": app.store.memories,
                       "/api/account": app.account, "/api/skills": lambda: app.skills.search(q.get("q", ""), 40),
@@ -157,13 +157,17 @@ def make_server(app):
                 app.store.forget(d["id"])
             elif path == "/api/warm":
                 threading.Thread(target=app.ear.warm, daemon=True).start()
+            elif path == "/api/ready":  # the user started typing
+                threading.Thread(target=app.warm, daemon=True).start()
+            elif path == "/api/mic":
+                threading.Thread(target=app.listen_start if d["on"] is True else app.listen_stop, daemon=True).start()
             elif path == "/api/login":
                 app.login()
             elif path == "/api/settings":
                 for k, kind, ok in (("speak", bool, lambda v: True), ("send_screen", bool, lambda v: True),
-                                    ("preview_ms", int, lambda v: 300 <= v <= 5000),
+                                    ("preview_ms", int, lambda v: 100 <= v <= 5000),
                                     ("model", str, lambda v: v in ("sonnet", "haiku", "opus")),
-                                    ("whisper_model", str, lambda v: v in ("base", "small"))):
+                                    ("mode", str, lambda v: v in ("act", "guide")), ("whisper_model", str, lambda v: v in ("base", "small"))):
                     if k in d and type(d[k]) is kind and ok(d[k]):
                         if k == "model" and app.cfg[k] != d[k]:
                             if app.guard.busy:
@@ -190,7 +194,7 @@ def make_server(app):
             if method == "initialize":
                 return self.reply(200, {"jsonrpc": "2.0", "id": rid, "result": {
                     "protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "skydive", "version": __version__}}})
+                    "serverInfo": {"name": "openwind", "version": __version__}}})
             if method == "ping":
                 return self.reply(200, {"jsonrpc": "2.0", "id": rid, "result": {}})
             if method == "tools/list":
@@ -221,5 +225,8 @@ def make_server(app):
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = False
+
+        def handle_error(self, request, address):
+            pass  # a browser tab that closes mid-answer is not news
 
     return Server(("127.0.0.1", app.port), Handler)

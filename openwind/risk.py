@@ -23,7 +23,7 @@ TERMINALS = {"windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "co
              "wezterm-gui.exe", "alacritty.exe", "mintty.exe", "bash.exe", "wsl.exe"}
 RUNNABLE = re.compile(r"\.(exe|msi|bat|cmd|ps1|vbs|reg|scr|jar|lnk)\b", re.I)
 SECRET_PATH = re.compile(r"(\.env\b|credential|\.ssh|id_rsa|id_ed25519|\.pem\b|\.pfx\b|\.jks\b|\.kdbx|token|secret|password|"
-                         r"cookies|login data|wallet|\.npmrc|\.netrc|\.skydive)", re.I)
+                         r"cookies|login data|wallet|\.npmrc|\.netrc|\.openwind)", re.I)
 SECRET_TEXT = re.compile(r"(sk-[a-z0-9-]{16,}|gh[pousr]_\w{20,}|AKIA[0-9A-Z]{12,}|-----BEGIN|\b(?:\d[ -]?){13,19}\b|"
                          r"(password|passwd|kata sandi|\bpin\b|api[ _-]?key|secret)\s*(is|=|:|adalah)\s*\S+)", re.I)
 

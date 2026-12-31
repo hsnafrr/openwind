@@ -1,21 +1,75 @@
-"""Checks the real panel window: it hides, returns, and cannot be clicked by SkyDive. python tests/panel.py"""
-import sys,time,os,subprocess,threading
-sys.path.insert(0,str(__import__("pathlib").Path(__file__).resolve().parent.parent)); os.environ["SKYDIVE_HOME"]=__import__("tempfile").mkdtemp(prefix="skydive-panel-")
-from skydive import config,win; from skydive.app import App; from skydive.server import make_server; from skydive.__main__ import open_panel
-app=App({**config.DEFAULTS,"port":4792}); srv=make_server(app); threading.Thread(target=srv.serve_forever,daemon=True).start()
-p=open_panel(f"http://127.0.0.1:4792/?k={app.key}")
-def find(): return [h for h in win.windows() if app.is_panel(h) and "msedge" in win.process_name(h)]
+"""The real panel window: it hides, returns, and cannot be clicked by OpenWind. Also what it all costs while idle.
+
+    python tests/panel.py
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ["OPENWIND_HOME"] = tempfile.mkdtemp(prefix="openwind-panel-")
+from openwind import config, hands, win  # noqa: E402
+from openwind.__main__ import open_panel  # noqa: E402
+from openwind.app import App  # noqa: E402
+from openwind.server import make_server  # noqa: E402
+
+app, bad = App({**config.DEFAULTS, "port": 4792}), []
+threading.Thread(target=make_server(app).serve_forever, daemon=True).start()
+proc = open_panel(f"http://127.0.0.1:4792/?k={app.key}")
+
+
+def check(name, ok, note=""):
+    print(("PASS " if ok else "FAIL ") + name + (f"   {note}" if note else ""), flush=True)
+    if not ok:
+        bad.append(name)
+
+
 for _ in range(150):
-    if find(): break
+    h = app._panel_window()
+    if h and app.listeners:
+        break
     time.sleep(.1)
-h=find(); print("panel",len(h),"process alive",p.poll() is None); time.sleep(2)
-print("listeners",len(app.listeners))
-app.panel(False); time.sleep(.6); print("minimised",bool(win.user32.IsIconic(h[0])))
-app.panel(True); time.sleep(.6); print("restored",not win.user32.IsIconic(h[0]))
-r=win.W.RECT(); win.user32.GetWindowRect(win.W.HWND(h[0]),win.C.byref(r)); cx,cy=(r.left+r.right)//2,(r.top+r.bottom)//2; print("rect",r.left,r.top,r.right,r.bottom)
-spots=[(x,y) for x in range(r.left+40,r.right-30,60) for y in range(r.top+60,r.bottom-30,60) if app.is_panel(win.window_at(x,y)["hwnd"])]
-print("visible spots",len(spots))
-app.guard.begin(); app.guard.hooked=False  # with the brake off, SkyDive cannot touch the mouse even if the check fails
-said=app.tools.call("click",dict(zip("xy",win.to_view(*spots[0])),target="x"))["content"][0]["text"] if spots else "panel is covered by another window, try again"
-ok="own panel" in said and app.tools.actions==0; print("PASS refuses to click itself" if ok else "FAIL "+said); app.guard.end()
-subprocess.run(["taskkill","/T","/F","/PID",str(p.pid)],capture_output=True); os._exit(not ok)
+check("the panel opens and connects", bool(h) and bool(app.listeners))
+time.sleep(1.5)
+win.activate(h)
+time.sleep(.4)
+t = time.perf_counter()
+app.panel(False)
+gone = (time.perf_counter() - t) * 1000
+check("hides and hands the keyboard over", bool(win.user32.IsIconic(h)) and win.user32.GetForegroundWindow() != h, f"{gone:.0f} ms")
+time.sleep(.5)
+app.panel(True)
+time.sleep(.6)
+check("comes back", not win.user32.IsIconic(h))
+x0, y0, x1, y1 = win.rect(h)
+spots = [(x, y) for x in range(x0 + 40, x1 - 30, 60) for y in range(y0 + 60, y1 - 30, 60) if app.is_panel(win.window_at(x, y)["hwnd"])]
+app.guard.begin()
+app.guard.hooked = False  # with the brake off OpenWind cannot touch the mouse even if the check fails
+said = ""
+real, app.panel = app.panel, lambda v: None  # keep it in the way
+if spots:
+    try:
+        app.hands.run('>> click {} {} "Allow once"'.format(*win.to_view(*spots[0])))
+    except (hands.Refused, Exception) as e:
+        said = str(e)
+check("refuses to click its own panel", "own panel" in said and app.hands.actions == 0, said or "covered by another window")
+app.panel = real
+app.guard.end()
+
+name = Path(os.environ["OPENWIND_HOME"]).name
+ps = ("$i=(Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\"|?{$_.CommandLine -like '*" + name + "*'}).ProcessId;"
+      "$c=Get-CimInstance Win32_PerfFormattedData_PerfProc_Process|?{$i -contains $_.IDProcess};'{0:n0} MB'-f(($c|measure WorkingSetPrivate -Sum).Sum/1MB)")
+time.sleep(5)
+a, t = time.process_time(), time.monotonic()
+time.sleep(8)
+cpu = (time.process_time() - a) / (time.monotonic() - t) * 100 / os.cpu_count()
+me = subprocess.run(["powershell", "-NoProfile", "-Command", f"[int]((Get-Process -Id {os.getpid()}).WorkingSet64/1MB)"], capture_output=True, text=True).stdout.strip()
+edge = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True).stdout.strip()
+check("idle costs next to nothing", cpu < 1, f"{cpu:.2f}% CPU, OpenWind {me} MB, panel window {edge}")
+subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+print("ALL PASSED" if not bad else f"{len(bad)} FAILED: {bad}", flush=True)
+os._exit(bool(bad))
