@@ -9,6 +9,8 @@ It runs on your own computer and uses the Claude Code login you already have. Th
 > Built because someone asked for it in a comment: *You Ask, I Build*, by [Hasan Aufar](https://github.com/hsnafrr).
 > SkyDive is an independent project. It is not made by, or connected to, OpenAI or Anthropic.
 
+> **Status: early version (0.1).** The mouse, stop, permission and Claude Code connection are tested on a real desktop with a scripted model. Everyday use with a live model has only just begun, so expect rough edges.
+
 ## What it does
 
 - **Sees your screen.** It takes a picture with each message and after each action. This is a series of pictures, not live video.
