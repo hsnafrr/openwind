@@ -11,10 +11,14 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, config
 from .hands import Refused
+from .mic import Mic
 
 WEB = Path(__file__).parent / "web"
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+KNOCK = """<!doctype html><html lang="en"><meta charset="utf-8"><title>OpenWind</title><link rel="icon" href="data:,">
+<h1>OpenWind has its own window</h1><p>It is opening now. You can close this tab.</p>
+<p lang="id">Jendela OpenWind sedang dibuka. Tab ini boleh ditutup.</p></html>""".encode()
 
 
 def make_server(app):
@@ -32,7 +36,7 @@ def make_server(app):
             self.send_response(code)
             for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"),
                          ("Content-Security-Policy", CSP), ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
-                         ("Referrer-Policy", "no-referrer"), ("Permissions-Policy", "microphone=(self), camera=(), geolocation=()"), *extra):
+                         ("Referrer-Policy", "no-referrer"), ("Permissions-Policy", "microphone=(), camera=(), geolocation=()"), *extra):
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(body)
@@ -63,13 +67,15 @@ def make_server(app):
                     return self.refuse(403, "Wrong key")
                 return self.reply(303, b"", extra=[("Location", "/"), ("Set-Cookie", f"openwind={app.cookie}; HttpOnly; SameSite=Strict; Path=/")])
             if not self.signed_in():
-                return self.refuse(403, "Open OpenWind from its shortcut")
+                return self.knock(url.path)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             routes = {"/api/state": app.state, "/api/tasks": app.store.tasks, "/api/memories": app.store.memories,
                       "/api/account": app.account, "/api/skills": lambda: app.skills.search(q.get("q", ""), 40),
                       "/api/audit": lambda: app.store.audit(q.get("task", 0))}
             if url.path == "/api/events":
                 return self.events()
+            if url.path == "/api/audio":
+                return self.audio()
             if url.path in routes:
                 try:
                     return self.reply(200, routes[url.path]())
@@ -81,9 +87,42 @@ def make_server(app):
             kind = {".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml"}.get(f.suffix) or mimetypes.guess_type(f.name)[0]
             self.reply(200, f.read_bytes(), kind or "application/octet-stream")
 
-        def stream(self):
+        def knock(self, path):
+            """Someone typed our address in a browser. That page gets no access, but the real panel opens.
+            Browsers set Sec-Fetch-Site themselves, so another website cannot trigger this."""
+            typed = self.headers.get("Sec-Fetch-Site") == "none" and self.headers.get("Sec-Fetch-Mode") == "navigate"
+            if path != "/" or not typed:
+                return self.refuse(403, "Open OpenWind from its shortcut")
+            app.show_panel()
+            self.reply(200, KNOCK, "text/html; charset=utf-8")
+
+        def audio(self):
+            """Hands-free: the Windows microphone as raw 16 kHz samples, so no browser permission is involved."""
+            q = queue.Queue(100)
+
+            def put(block):
+                try:
+                    q.put_nowait(block)
+                except queue.Full:
+                    pass
+            mic = Mic(None, put)
+            try:
+                mic.start()
+            except OSError as e:
+                return self.refuse(503, str(e))
+            try:
+                self.stream("application/octet-stream")
+                while True:
+                    self.wfile.write(q.get(timeout=3))
+                    self.wfile.flush()
+            except (OSError, queue.Empty):
+                pass  # the switch was turned off, the panel closed, or the microphone was unplugged
+            finally:
+                mic.stop()
+
+        def stream(self, kind="text/event-stream"):
             self.send_response(200)
-            for k, v in (("Content-Type", "text/event-stream"), ("Cache-Control", "no-store"), ("Connection", "close")):
+            for k, v in (("Content-Type", kind), ("Cache-Control", "no-store"), ("Connection", "close")):
                 self.send_header(k, v)
             self.end_headers()
             self.close_connection = True

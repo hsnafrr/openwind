@@ -34,7 +34,9 @@ def loudness(block):
 class Mic:
     LIMIT = 90  # seconds
 
-    def __init__(self, on_level):
+    def __init__(self, on_level, on_block=None):
+        """on_block: hand every block over and keep nothing, for as long as it is on (hands-free)."""
+        self.on_block = on_block
         self.on_level, self.on, self.blocks, self.thread, self.levels = on_level, False, [], None, []
 
     def start(self):
@@ -64,9 +66,12 @@ class Mic:
                 time.sleep(.01)
                 continue
             block = bufs[i].raw[:heads[i].recorded]
-            self.blocks.append(block)
-            self.levels.append(loudness(block))
-            self.on_level(self.levels[-1])
+            if self.on_block:
+                self.on_block(block)
+            else:
+                self.blocks.append(block)
+                self.levels.append(loudness(block))
+                self.on_level(self.levels[-1])
             mm.waveInAddBuffer(handle, C.byref(heads[i]), size)
             i = (i + 1) % n
         mm.waveInReset(handle)

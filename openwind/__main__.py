@@ -34,12 +34,30 @@ def open_panel(url):
     return None
 
 
+def shortcut():
+    """An OpenWind icon on the Desktop. pythonw, so no console window comes along."""
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    env = {**os.environ, "OW_EXE": str(pyw if pyw.is_file() else sys.executable), "OW_DIR": str(Path(__file__).parent.parent),
+           "OW_ICON": str(Path(__file__).parent / "web" / "icon.ico")}
+    ps = ("$f=Join-Path ([Environment]::GetFolderPath('Desktop')) 'OpenWind.lnk';$s=(New-Object -ComObject WScript.Shell).CreateShortcut($f);"
+          "$s.TargetPath=$env:OW_EXE;$s.Arguments='-m openwind';$s.WorkingDirectory=$env:OW_DIR;$s.IconLocation=$env:OW_ICON;"
+          "$s.Description='OpenWind';$s.Save();$f")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], env=env, capture_output=True, text=True)
+    sys.exit(r.stderr.strip() or "Could not create the shortcut") if r.returncode or not r.stdout.strip() else print("Created", r.stdout.strip())
+
+
 def main():
+    if sys.stdout is None:  # started from the Desktop icon: there is no console to print to
+        config.HOME.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(config.HOME / "openwind.log", "a", encoding="utf-8", buffering=1)
     p = argparse.ArgumentParser(prog="openwind", description="A local desktop agent powered by your own Claude Code.")
     p.add_argument("--no-window", action="store_true", help="print the address instead of opening the panel")
     p.add_argument("--port", type=int)
+    p.add_argument("--shortcut", action="store_true", help="put an OpenWind icon on the Desktop")
     p.add_argument("--version", action="version", version=__version__)
     a = p.parse_args()
+    if a.shortcut:
+        return shortcut()
     cfg = config.load()
     if a.port:
         cfg["port"] = a.port
@@ -62,6 +80,7 @@ def main():
     keyfile.parent.mkdir(parents=True, exist_ok=True)
     keyfile.write_text(app.key)
     url = f"http://127.0.0.1:{app.port}/?k={app.key}"
+    app.open_window = lambda: open_panel(url)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print(f"OpenWind {__version__} is running. {len(app.skills.items)} skills found. Close the panel to quit.")
     if not app.guard.hooked:
@@ -72,7 +91,11 @@ def main():
             print(url)
         if proc:
             proc.wait()
-        if not proc or time.monotonic() - started < 5:
+        if proc and time.monotonic() - started < 5:  # an Edge that was still closing took the window over
+            time.sleep(5)
+            while app._panel_window():
+                time.sleep(1)
+        elif not proc:
             while True:
                 time.sleep(1)
     except KeyboardInterrupt:

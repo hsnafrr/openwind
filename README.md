@@ -54,7 +54,9 @@ pip install -e ".[voice]"
 openwind
 ```
 
-Leave out `[voice]` if you only want to type. After the first install you can also double-click `OpenWind.cmd`.
+Leave out `[voice]` if you only want to type. For an OpenWind icon on your Desktop, run `openwind --shortcut` once. Double-clicking `OpenWind.cmd` works too.
+
+OpenWind records with Windows' own microphone, so the browser never asks for permission. If it hears nothing, check Windows Settings, Privacy, Microphone, "Let desktop apps access your microphone".
 
 The first time, press **Sign in** in the panel. It opens Claude Code's own login window. OpenWind never sees your password or token. Requests count toward your plan's normal limits, and picture-heavy tasks use them faster than chat.
 

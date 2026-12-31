@@ -199,8 +199,8 @@ function say(text) {
 const hush = () => speechSynthesis.cancel();
 speechSynthesis.getVoices();
 
-// ---- listening. Holding the button uses the native microphone in OpenWind; hands-free listens here, for echo cancelling.
-let audio, stream, holding = false, free = false, take = null, before = [], quietFor = 0, loud = 0, floor = .004;
+// ---- listening. Holding the button uses the native microphone in OpenWind; hands-free streams the same microphone here. No browser permission is needed.
+let line_in = null, holding = false, free = false, take = null, before = [], quietFor = 0, loud = 0, floor = .004, echoUntil = 0;
 function listening(on) {
   $("mic").classList.toggle("on", on); wind.blow(on ? 1 : busy ? .8 : .25);
   if (on) { hush(); hint("Listening, release to send"); } else { $("mic").style.setProperty("--level", 0); hint(""); line(busy ? "Working" : "Writing down what you said"); }
@@ -216,25 +216,40 @@ $("mic").onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventD
 $("mic").onkeyup = $("mic").onblur = () => hold(false);
 
 async function openMic() {
-  if (audio) return;
+  if (line_in) return;
   if (!voiceOK) throw new Error("Voice needs: pip install faster-whisper");
-  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-    .catch(() => { throw new Error("Allow the microphone for this window"); });
-  audio = new AudioContext(); await audio.audioWorklet.addModule("/mic.js");
-  const node = new AudioWorkletNode(audio, "mic"); node.port.onmessage = e => block(e.data);
-  audio.createMediaStreamSource(stream).connect(node); node.connect(audio.destination);
+  const me = line_in = new AbortController();
+  let r;
+  try { r = await fetch("/api/audio", { signal: me.signal }); if (!r.ok) throw new Error((await r.json()).error); }
+  catch (e) { if (line_in === me) line_in = null; throw e; }
   quiet(act("warm"));
+  pump(r.body.getReader(), me);
 }
-function closeMic() { stream?.getTracks().forEach(t => t.stop()); audio?.close(); audio = stream = null; take = null; before = []; loud = quietFor = 0; }
+async function pump(reader, me) {
+  let bytes = new Uint8Array(0);
+  try {
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      const all = new Uint8Array(bytes.length + value.length); all.set(bytes); all.set(value, bytes.length);
+      let at = 0;
+      for (; at + 1024 <= all.length; at += 1024) block(Float32Array.from(new Int16Array(all.slice(at, at + 1024).buffer), x => x / 32768));
+      bytes = all.slice(at);
+    }
+  } catch { /* switched off */ }
+  if (line_in === me) { closeMic(); free = $("free").checked = false; hint("The microphone stopped"); }
+}
+function closeMic() { const l = line_in; line_in = null; l?.abort(); take = null; before = []; loud = quietFor = 0; }
 function block(b) {
   if (!free || holding) return;
+  if (speechSynthesis.speaking) echoUntil = Date.now() + 500;
+  if (Date.now() < echoUntil) { take = null; before = []; loud = 0; return; }  // do not answer its own voice from the speakers
   const level = Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length);
-  const talking = speechSynthesis.speaking, voice = level > Math.max(.012, floor * 3.5) * (talking ? 2.2 : 1);
+  const voice = level > Math.max(.006, floor * 3.5);
   if (voice) wind.level(level);
   if (!take) {
     if (!voice) floor = floor * .97 + level * .03;
     before = [...before, b].slice(-12); loud = voice ? loud + 1 : 0;
-    if (loud >= 5) { hush(); take = [...before]; quietFor = 0; hint("Listening"); }  // barge-in: your voice silences OpenWind
+    if (loud >= 5) { hush(); take = [...before]; quietFor = 0; hint("Listening"); }
   } else {
     take.push(b); quietFor = voice ? 0 : quietFor + 1;
     if (quietFor > 24 || take.length > 900) { const t = take; take = null; before = []; loud = 0; hear(t); }

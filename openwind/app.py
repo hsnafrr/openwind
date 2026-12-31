@@ -45,6 +45,7 @@ class App:
         self.overlay, self.uia, self.ear = Overlay(), UIA(), Ear(self.cfg)
         self.guard = Guard(self._stopped, self._talk_key)
         self.mic = Mic(self._level)
+        self.open_window, self.opened = lambda: None, -99
         self.hands, self.tools = Hands(self), Tools(self)
         self.brain = Brain(self, extra_env)
         self.task = None
@@ -107,6 +108,16 @@ class App:
                 end = time.monotonic() + .5
                 while self.is_panel(win.user32.GetForegroundWindow()) and time.monotonic() < end:
                     time.sleep(.02)
+
+    def show_panel(self):
+        """Brings the panel to the front, or opens it."""
+        hwnd = self._panel_window()
+        if hwnd:
+            self.panel(True)
+            win.activate(hwnd)
+        elif time.monotonic() - self.opened > 8:  # Edge needs a moment, do not open two
+            self.opened = time.monotonic()
+            self.open_window()
 
     def _housekeeping(self):
         while True:
