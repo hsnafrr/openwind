@@ -16,7 +16,8 @@ from . import __version__, config, win  # noqa: E402
 # The panel shows one local page, so everything Edge starts for browsing the web is left out.
 # Do not add --in-process-gpu to save more: on some computers it leaves the window blank.
 LEAN = ["--disable-extensions", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-default-apps",
-        "--disable-component-extensions-with-background-pages", "--no-pings", "--renderer-process-limit=1", "--allow-browser-signin=false",
+        "--autoplay-policy=no-user-gesture-required",  # or it stays silent until the panel was clicked once
+        "--no-pings", "--renderer-process-limit=1", "--allow-browser-signin=false",
         "--disable-features=msEdgeSidebarV2,msHubApps,msUndersideButton,Translate,msEdgeShopping,msWalletCheckout,OptimizationHints,"
         "MediaRouter,SpareRendererForSitePerProcess,msEdgeCollections,msStartupBoost"]
 
@@ -30,7 +31,9 @@ def open_panel(url):
                 return subprocess.Popen([str(Path(base) / exe), f"--app={url}", f"--user-data-dir={config.HOME / 'panel'}",
                                          f"--window-size={w},{h}", "--window-position=20,20", "--no-first-run", "--no-default-browser-check",
                                          "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-                                         "--disable-backgrounding-occluded-windows", *LEAN])
+                                         "--disable-backgrounding-occluded-windows", *LEAN,
+                                         # the online voices live in one of these extensions; without them the panel is 50 MB lighter
+                                         *([] if config.load()["voice"] == "natural" else ["--disable-component-extensions-with-background-pages"])])
     webbrowser.open(url)
     return None
 
@@ -83,6 +86,7 @@ def main():
     url = f"http://127.0.0.1:{app.port}/?k={app.key}"
     app.open_window = lambda: open_panel(url)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=app.get_ready, daemon=True).start()
     print(f"OpenWind {__version__} is running. {len(app.skills.items)} skills found. Close the panel to quit.")
     if not app.guard.hooked:
         print("Warning: the emergency stop could not start, so mouse control is disabled.")

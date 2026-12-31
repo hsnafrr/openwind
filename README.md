@@ -9,15 +9,16 @@ It runs on your own computer with the Claude Code login you already have. There 
 > *You Ask, I Build*, by [Hasan Aufar](https://github.com/hsnafrr).
 > OpenWind is an independent project. It is not made by, or connected to, OpenAI or Anthropic.
 
-> **Status: early version (0.2).** Mouse, stop, permissions, voice and the Claude Code connection are tested on a real desktop, with a scripted model in Claude's place. Everyday use with a live model has only just begun, so expect rough edges.
+> **Status: early version (0.3).** Mouse, stop, permissions and voice are tested on a real desktop. The safety tests use a scripted model; a few short tasks were tested with the real Claude. Long everyday tasks have hardly been tried, so expect rough edges.
 
 ## Why it feels quick
 
 - **Commands run while Claude is still writing.** Claude writes one short command per line, and each line runs the moment it is complete. Several steps fit in one reply, so there is no round trip for every click.
 - **Plain requests need no AI.** "Open Calculator", "scroll down", "new tab", "volume down" and "search fried rice on YouTube" run at once. Indonesian works too when you type it.
-- **It writes along while you talk.** When you let go of the key, the text is usually already there.
+- **It writes along while you talk.** When you let go of the key, the text is usually already there. Hands-free starts writing 0.16 s into a pause.
+- **It answers sentence by sentence.** The first sentence is read aloud while Claude is still writing the rest. Talk over it and it goes quiet.
 - **No fixed pauses.** It goes on as soon as the screen has answered.
-- **Light when idle.** The Claude engine starts when you need it and closes after 15 quiet minutes.
+- **Light when idle.** The Claude engine starts with OpenWind and closes after 15 quiet minutes, the voice model after 30.
 
 Measured on an 8-thread laptop with a 1920x1200 screen:
 
@@ -27,11 +28,13 @@ Measured on an 8-thread laptop with a 1920x1200 screen:
 | "Scroll down", "copy", from request to finished | about 0.2 to 0.3 s |
 | "Open Calculator", until Calculator is in front | about 0.5 s |
 | Pasting 641 characters into Notepad, exactly | 0.5 s |
-| A short spoken sentence turned into text | about 0.4 s |
+| Hands-free, last word until it acts: "Open Calculator" | 0.5 to 0.7 s |
+| Hands-free, last word until Claude answers aloud | about 1.9 s |
+| Hands-free, last word until Claude starts typing 12 x 8 | about 1.5 s |
 | Idle: CPU | 0% |
-| Idle: memory, OpenWind and its panel window | 53 MB and 99 MB |
+| Idle, everything loaded: memory of OpenWind, panel and Claude Code | about 300 MB |
 
-Claude's own thinking time comes on top for anything that is not a plain request, and depends on your connection and plan.
+Anything that is not a plain request depends on your connection and on how busy Claude is. The Claude rows are single runs with a made-up screen and no picture; a screenshot adds to them.
 
 ## What it does
 
@@ -48,9 +51,9 @@ Claude's own thinking time comes on top for anything that is not a plain request
 
 You need Windows 10 or 11, Python 3.10 or newer, and [Claude Code](https://claude.com/claude-code) with a paid Claude plan. The copy inside the Claude desktop app works too.
 
-From the OpenWind folder:
-
 ```powershell
+git clone https://github.com/hsnafrr/openwind
+cd openwind
 pip install -e ".[voice]"
 openwind
 ```
@@ -81,7 +84,7 @@ This lowers the risk. It does not remove it. The word list cannot know every dan
 
 ## What leaves your computer
 
-Your messages, screenshots, the names of the controls in the front window and tool results go to Anthropic through Claude Code. Voice recordings stay on your computer. Replies are read aloud by your browser, and its "Natural" voices may send that text to Microsoft. Turn off *Read replies aloud* to avoid it.
+Your messages, screenshots, the names of the controls in the front window and tool results go to Anthropic through Claude Code. Voice recordings stay on your computer. Replies are read by a voice on your computer. If you choose the natural voice in Settings, Microsoft gets the text it reads.
 
 ## Limits today
 
@@ -98,6 +101,7 @@ python tests/live.py         # real Claude Code and real mouse, scripted model; 
 python tests/apps.py         # opens Calculator; --notepad also types into a temporary file
 python tests/panel.py        # the panel window and what it costs while idle
 python tests/voice.py        # speech, with a Windows voice as the speaker
+python tests/talk.py         # last word to action and answer, hands-free; --claude asks the real Claude
 ```
 
 How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

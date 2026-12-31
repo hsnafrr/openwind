@@ -1,6 +1,7 @@
 """Ties everything together: one request at a time, one source of truth for its state."""
 import json
 import queue
+import re
 import secrets
 import subprocess
 import threading
@@ -46,6 +47,7 @@ class App:
         self.guard = Guard(self._stopped, self._talk_key)
         self.mic = Mic(self._level)
         self.open_window, self.opened = lambda: None, -99
+        self.recent = (-99, "")  # the last request that needed no model
         self.hands, self.tools = Hands(self), Tools(self)
         self.brain = Brain(self, extra_env)
         self.task = None
@@ -84,7 +86,7 @@ class App:
         return {"task": self.task, "steps": self.steps, "pending": p and {k: p[k] for k in ("id", "kind", "text", "why")},
                 "info": self.info, "skills": len(self.skills.items), "guard": self.guard.hooked,
                 "voice": self.ear.available(), "busy": self.guard.busy,
-                "settings": {k: self.cfg[k] for k in ("speak", "send_screen", "preview_ms", "model", "whisper_model", "mode", "language")}}
+                "settings": {k: self.cfg[k] for k in ("speak", "send_screen", "preview_ms", "model", "whisper_model", "mode", "language", "voice")}}
 
     def log(self, kind, detail):
         self.store.log(self.task["id"] if self.task else None, kind, detail)
@@ -160,7 +162,11 @@ class App:
         """No model: the request was plain enough to act on directly."""
         self.hands.quick = True  # nobody needs the screen to settle, so do not wait for it
         try:
+            opening = re.match(r'>> open "(.+)"$', lines[0]) if len(lines) == 1 else None
+            if opening:
+                self.emit("say", ("Membuka " if self.cfg["language"] == "id" else "Opening ") + opening[1])
             notes = [self.hands.run(line) for line in lines]
+            self.recent = (time.monotonic(), run.text)
             self.hands.report = {"status": "done" if self.hands.proved else "partial", "evidence": notes[-1]}
             self.finish(run, "", False, quick=True)
         except Stopped:
@@ -176,6 +182,9 @@ class App:
             notes = self.store.relevant(run.text)
             if notes:
                 body += "\n\n<memory>\n" + "\n".join(f'- [{m["kind"]}] {m["content"]}' for m in notes) + "\n</memory>"
+            if time.monotonic() - self.recent[0] < 60:  # so "and now search for cats" makes sense to the model
+                body = f'(Just before this the user said "{self.recent[1][:200]}" and OpenWind already did it.)\n{body}'
+            self.recent = (-99, "")
             self._observe(run, body, screen)
             results, broken, acted = [], False, False
             while True:
@@ -349,6 +358,12 @@ class App:
         self.overlay.pill("Listening", "listen")
         self.ear.follow(self.mic, self._partial)
         self.warm()
+
+    def get_ready(self):
+        """Loads the voice model and Claude Code at the start, so the first request is as quick as the rest."""
+        self.warm()
+        if self.ear.available():
+            self.ear.warm()
 
     def warm(self):
         try:

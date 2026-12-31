@@ -9,7 +9,7 @@ from pathlib import Path
 from secrets import compare_digest
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, config
+from . import __version__, config, instant
 from .hands import Refused
 from .mic import Mic
 
@@ -168,7 +168,8 @@ def make_server(app):
             try:
                 if path == "/api/stt":
                     text, lang = app.ear.hear(raw)
-                    return self.reply(200, {"text": text, "language": lang})
+                    plain = bool(text) and app.cfg["mode"] == "act" and bool(instant.match(text, app.hands))
+                    return self.reply(200, {"text": text, "language": lang, "instant": plain})
                 data = json.loads(raw or b"{}")
                 if not isinstance(data, dict):
                     raise ValueError("Expected an object")
@@ -205,7 +206,7 @@ def make_server(app):
                                     ("preview_ms", int, lambda v: 100 <= v <= 5000),
                                     ("model", str, lambda v: v in ("sonnet", "haiku", "opus")),
                                     ("mode", str, lambda v: v in ("act", "guide")), ("whisper_model", str, lambda v: v in ("base", "small")),
-                                    ("language", str, lambda v: v in ("en", "id", "auto"))):
+                                    ("language", str, lambda v: v in ("en", "id", "auto")), ("voice", str, lambda v: v in ("fast", "natural"))):
                     if k in d and type(d[k]) is kind and ok(d[k]):
                         if k in ("model", "language") and app.cfg[k] != d[k]:
                             if app.guard.busy:

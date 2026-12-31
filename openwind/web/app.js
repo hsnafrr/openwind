@@ -38,15 +38,16 @@ const handlers = {
   state(s) {
     settings = s.settings; voiceOK = s.voice;
     for (const k of ["speak", "send_screen"]) $(k).checked = settings[k];
-    for (const k of ["model", "whisper_model", "preview_ms", "language"]) $(k).value = settings[k];
+    for (const k of ["model", "whisper_model", "preview_ms", "language", "voice"]) $(k).value = settings[k];
     document.querySelectorAll("#mode button").forEach(b => { b.ariaPressed = String(b.dataset.mode === settings.mode); });
     setBusy(s.busy); if (s.busy) line(LABEL[s.task?.status] || "Working");
     handlers.pending(s.pending);
     if (!s.guard) notice("The emergency stop could not start, so OpenWind will not use your mouse. Restart OpenWind.", "");
   },
   user(t) { live = trail = null; mute(); add(make("div", "me", t)); setBusy(true); line("Thinking"); },
-  delta(t) { if (!live && !t.trim()) return; trail = null; if (!live) live = add(make("div", "ai", "")); live.textContent += t; const b = $("talk"); b.scrollTop = b.scrollHeight; },
-  cut() { live = null; },
+  delta(t) { if (!live && !t.trim()) return; trail = null; if (!live) live = add(make("div", "ai", "")); live.textContent += t; talk(t); const b = $("talk"); b.scrollTop = b.scrollHeight; },
+  cut() { live = null; talk("", true); },
+  say(t) { say(t); },
   level(v) { wind.level(v); $("mic").style.setProperty("--level", Math.min(1, v * 9)); },
   mic(on) { listening(on); },
   partial(t) { if (!draft) draft = add(make("div", "me live", "")); draft.textContent = t; },
@@ -81,7 +82,7 @@ const handlers = {
       add(e);
     }
     if (d.error && /log ?in|authenticat|401/i.test(d.text)) checkAccount();
-    if (!d.error && d.status !== "CANCELLED") say(d.text);
+    if (d.error || d.status === "CANCELLED") sentence = ""; else talk("", true);
   },
 };
 const empty = $("empty");
@@ -163,7 +164,7 @@ function show(tab) {
 document.querySelectorAll("nav button").forEach(b => { b.onclick = () => show(b.dataset.tab); });
 $("skillq").oninput = () => quiet(tabs.skills());
 for (const k of ["speak", "send_screen"]) $(k).onchange = e => { if (k === "speak" && !e.target.checked) hush(); quiet(act("settings", { [k]: e.target.checked })); };
-for (const k of ["model", "whisper_model", "language"]) $(k).onchange = e => quiet(act("settings", { [k]: e.target.value }));
+for (const k of ["model", "whisper_model", "language", "voice"]) $(k).onchange = e => quiet(act("settings", { [k]: e.target.value }));
 $("preview_ms").onchange = e => quiet(act("settings", { preview_ms: +e.target.value }));
 $("theme").value = localStorage.theme || ""; $("theme").onchange = e => { localStorage.theme = e.target.value; theme(); };
 document.querySelectorAll("#mode button").forEach(b => { b.onclick = () => quiet(act("settings", { mode: b.dataset.mode })); });
@@ -185,21 +186,31 @@ async function checkAccount() {
 }
 
 // ---- speaking
-function say(text) {
+let sentence = "";
+function talk(t, end) {  // reads every sentence aloud as soon as it is complete, while the rest is still being written
+  sentence += t;
+  for (let m; (m = sentence.match(/^[\s\S]*?[.!?:](?=\s)|^[^\n]*\n/));) { utter(m[0]); sentence = sentence.slice(m[0].length); }
+  if (end) { utter(sentence); sentence = ""; }
+}
+function say(text) { hush(); utter(text); }
+function utter(text) {
+  text = text.trim();
   if (!settings.speak || !text) return;
-  hush();
   const id = settings.language === "id" || (settings.language === "auto" && (spoken === "id" || /\b(yang|sudah|kamu|tidak|belum|dan|untuk|di|ini|itu|aku)\b/i.test(text)));
   const u = new SpeechSynthesisUtterance(text.replace(/[*_#`]/g, "").slice(0, 700));
   u.lang = id ? "id-ID" : "en-US";
   const v = speechSynthesis.getVoices().filter(x => x.lang.replace("_", "-").startsWith(id ? "id" : "en-US"));
-  u.voice = v.find(x => /natural/i.test(x.name)) || v[0] || null; u.rate = 1.05;
-  speechSynthesis.speak(u);
+  const own = v.filter(x => x.localService);
+  u.voice = settings.voice === "natural" ? v.find(x => /natural/i.test(x.name)) || v[0] : own.find(x => /zira|andika/i.test(x.name)) || own[0] || v[0];
+  u.voice ||= null; u.rate = 1.1;
+  aloud = [...aloud, text].slice(-6); speechSynthesis.speak(u);
 }
-const hush = () => speechSynthesis.cancel();
+const hush = () => { sentence = ""; speechSynthesis.cancel(); };
 speechSynthesis.getVoices();
+setTimeout(() => { const u = new SpeechSynthesisUtterance("ready"); u.volume = 0; speechSynthesis.speak(u); }, 1500);  // the first words of a session start late, so spend them now
 
 // ---- listening. Holding the button uses the native microphone in OpenWind; hands-free streams the same microphone here. No browser permission is needed.
-let line_in = null, holding = false, free = false, take = null, before = [], quietFor = 0, loud = 0, floor = .004, echoUntil = 0;
+let line_in = null, holding = false, free = false, take = null, before = [], quietFor = 0, loud = 0, guess = null, over = false, aloud = [], floor = .004, echoUntil = 0;
 function listening(on) {
   $("mic").classList.toggle("on", on); wind.blow(on ? 1 : busy ? .8 : .25);
   if (on) { hush(); hint("Listening, release to send"); } else { $("mic").style.setProperty("--level", 0); hint(""); line(busy ? "Working" : "Writing down what you said"); }
@@ -237,33 +248,51 @@ async function pump(reader, me) {
   } catch { /* switched off */ }
   if (line_in === me) { closeMic(); free = $("free").checked = false; hint("The microphone stopped"); }
 }
-function closeMic() { const l = line_in; line_in = null; l?.abort(); take = null; before = []; loud = quietFor = 0; }
+function closeMic() { const l = line_in; line_in = null; l?.abort(); take = guess = null; before = []; loud = quietFor = 0; }
 function block(b) {
   if (!free || holding) return;
   if (speechSynthesis.speaking) echoUntil = Date.now() + 500;
-  if (Date.now() < echoUntil) { take = null; before = []; loud = 0; return; }  // do not answer its own voice from the speakers
+  const talking = Date.now() < echoUntil;
   const level = Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length);
   const voice = level > Math.max(.006, floor * 3.5);
   if (voice) wind.level(level);
   if (!take) {
     if (!voice) floor = floor * .97 + level * .03;
     before = [...before, b].slice(-12); loud = voice ? loud + 1 : 0;
-    if (loud >= 5) { hush(); take = [...before]; quietFor = 0; hint("Listening"); }
+    if (loud >= 5) { if (!talking) hush(); over = talking; take = [...before]; quietFor = 0; guess = null; hint("Listening"); }
   } else {
-    take.push(b); quietFor = voice ? 0 : quietFor + 1;
-    if (quietFor > 24 || take.length > 900) { const t = take; take = null; before = []; loud = 0; hear(t); }
+    over ||= talking; take.push(b); quietFor = voice ? 0 : quietFor + 1;
+    if (voice) guess = null;  // still talking, so an early transcript is out of date
+    else if (quietFor === 5) { const g = guess = { blocks: [...take] }; write(g).then(() => { if (guess === g) settle(); }); }
+    settle();
   }
 }
-async function hear(blocks) {
-  const n = blocks.length * 512; if (n < 6000) return hint("");
-  const pcm = new Int16Array(n); blocks.forEach((b, i) => b.forEach((x, j) => { pcm[i * 512 + j] = Math.max(-1, Math.min(1, x)) * 32767; }));
-  hint("Writing down what you said");
+// Writing starts 0.16 s into a pause, not after it. A plain command runs as soon as it is read;
+// anything else waits until the pause is long enough to be the end, longer if the sentence sounds unfinished.
+const OPEN_END = /(?:\b(?:and|or|then|but|so|to|the|a|an|of|in|on|for|with|my|um|uh|dan|atau|lalu|terus|tapi|untuk|yang|di|ke|dengan)|,|\.\.\.|\u2026)[.\s]*$/i;
+async function write(g) {
+  const n = g.blocks.length * 512; if (n < 6000) { g.text = ""; return; }
+  const pcm = new Int16Array(n); g.blocks.forEach((b, i) => b.forEach((x, j) => { pcm[i * 512 + j] = Math.max(-1, Math.min(1, x)) * 32767; }));
   try {
     const r = await fetch("/api/stt", { method: "POST", body: pcm.buffer }), d = await r.json();
     if (!r.ok) throw new Error(d.error);
-    if (!d.text) return hint("I did not catch that");
-    spoken = d.language; hint(""); await send(d.text);
-  } catch (e) { hint(e.message); }
+    Object.assign(g, d);
+  } catch (e) { g.text = ""; g.error = e.message; }
+}
+const words = t => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+function isEcho(text) {  // the speakers play our own voice into the microphone: most of its words were just read aloud
+  const said = new Set(aloud.flatMap(words)), w = words(text);
+  return !w.length || w.filter(x => said.has(x)).length / w.length > .5;
+}
+function settle() {
+  const g = guess; if (!take) return;
+  if (take.length > 900 && !g) { const f = guess = { blocks: [...take] }; write(f).then(() => { if (guess === f) { quietFor = 99; settle(); } }); return; }
+  if (!g || g.text == null) return;
+  if (!(g.instant || quietFor >= (OPEN_END.test(g.text) ? 40 : 14))) return;
+  const echo = over && isEcho(g.text);
+  take = guess = null; before = []; loud = 0;
+  if (echo) return hint(free ? "Just talk" : "");
+  if (g.text) { spoken = g.language; hint(""); send(g.text); } else hint(g.error || "I did not catch that");
 }
 $("free").onchange = async e => {
   free = e.target.checked;

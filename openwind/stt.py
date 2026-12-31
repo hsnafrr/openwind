@@ -18,7 +18,7 @@ def hush(levels):
 
 
 class Ear:
-    IDLE = 300
+    IDLE = 1800
 
     def __init__(self, cfg):
         self.cfg, self.model, self.lock, self.used = cfg, None, threading.Lock(), 0
