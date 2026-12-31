@@ -209,7 +209,7 @@ def make_server(app):
                                     ("preview_ms", int, lambda v: 100 <= v <= 5000),
                                     ("model", str, lambda v: v in ("sonnet", "haiku", "opus")),
                                     ("mode", str, lambda v: v in ("act", "guide")), ("whisper_model", str, lambda v: v in ("base", "small")),
-                                    ("language", str, lambda v: v in ("en", "id", "auto")), ("voice", str, lambda v: v in ("fast", "natural"))):
+                                    ("language", str, lambda v: v in ("en", "id", "auto")), ("voice", str, lambda v: v in ("fast", "natural")), ("quiet_s", int, lambda v: v in (0, 5, 10, 20))):
                     if k in d and type(d[k]) is kind and ok(d[k]):
                         if k in ("model", "language") and app.cfg[k] != d[k]:
                             if app.guard.busy:

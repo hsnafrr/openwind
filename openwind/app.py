@@ -4,7 +4,6 @@
 """Ties everything together: one request at a time, one source of truth for its state."""
 import json
 import queue
-import re
 import secrets
 import subprocess
 import threading
@@ -50,6 +49,7 @@ class App:
         self.guard = Guard(self._stopped, self._talk_key)
         self.mic = Mic(self._level)
         self.open_window, self.opened = lambda: None, -99
+        self.queue = []  # requests that came in while another one was running
         self.recent = (-99, "")  # the last request that needed no model
         self.hands, self.tools = Hands(self), Tools(self)
         self.brain = Brain(self, extra_env)
@@ -89,7 +89,7 @@ class App:
         return {"task": self.task, "steps": self.steps, "pending": p and {k: p[k] for k in ("id", "kind", "text", "why")},
                 "info": self.info, "skills": len(self.skills.items), "guard": self.guard.hooked,
                 "voice": self.ear.available(), "busy": self.guard.busy,
-                "settings": {k: self.cfg[k] for k in ("speak", "send_screen", "preview_ms", "model", "whisper_model", "mode", "language", "voice")}}
+                "settings": {k: self.cfg[k] for k in ("speak", "send_screen", "preview_ms", "model", "whisper_model", "mode", "language", "voice", "quiet_s")}}
 
     def log(self, kind, detail):
         self.store.log(self.task["id"] if self.task else None, kind, detail)
@@ -135,8 +135,12 @@ class App:
         if not text:
             return
         with self.sending:
-            if self.guard.busy:
-                raise Refused("OpenWind is still working. Stop it first.")
+            if self.guard.busy and not self.guard.stopped.is_set():
+                if resume or len(self.queue) >= 20:
+                    raise Refused("OpenWind is still working. Stop it first.")
+                self.queue.append((text, screen))
+                self.emit("queued", [t for t, _ in self.queue])
+                return
             if not self.finished.wait(6) or not self.brain.idle.wait(6):
                 raise Refused("The previous task is still closing. Try again in a moment.")
             body = text
@@ -165,9 +169,6 @@ class App:
         """No model: the request was plain enough to act on directly."""
         self.hands.quick = True  # nobody needs the screen to settle, so do not wait for it
         try:
-            opening = re.match(r'>> open "(.+)"$', lines[0]) if len(lines) == 1 else None
-            if opening:
-                self.emit("say", ("Membuka " if self.cfg["language"] == "id" else "Opening ") + opening[1])
             notes = [self.hands.run(line) for line in lines]
             self.recent = (time.monotonic(), run.text)
             self.hands.report = {"status": "done" if self.hands.proved else "partial", "evidence": notes[-1]}
@@ -310,13 +311,29 @@ class App:
             self.overlay.pill(None)
         else:  # started with the talk key: answer where the user is looking
             self.overlay.pill(text or report and report["evidence"] or "Done", "done")
-        self.emit("done", {"status": status, "text": text, "error": error and not stopped, "report": report, "quick": quick,
+        self.emit("done", {"status": status, "text": text, "error": error and not stopped, "report": report, "quick": quick, "more": len(self.queue),
                            "actions": self.hands.actions, "seconds": round(time.monotonic() - run.started, 1)})
         self.current = None
         self.finished.set()
+        if self.queue:
+            threading.Thread(target=self._next, daemon=True).start()
+
+    def _next(self):
+        """Does everything the user asked for, in order, without coming back in between."""
+        with self.sending:
+            if self.guard.busy or not self.queue:
+                return
+            text, screen = self.queue.pop(0)
+        try:
+            self.send(text, screen)
+        except Exception as e:
+            self.emit("notice", str(e))
+        self.emit("queued", [t for t, _ in self.queue])
 
     def _stopped(self, reason):
         """Runs the instant a human touches something. Input is already blocked by then."""
+        self.queue.clear()
+        self.emit("queued", [])
         if self.current:
             self.current.q.put(("stop", None))
         self.overlay.clear_target()
@@ -347,8 +364,6 @@ class App:
             self.listen_stop()
 
     def listen_start(self):
-        if self.guard.busy and not self.pending:
-            self.guard.stop("You started talking")
         try:
             if not self.ear.available():
                 raise Refused("Voice needs: pip install faster-whisper")
@@ -393,6 +408,7 @@ class App:
             if self.pending:
                 raise Refused("Use the buttons to allow or refuse")
             if text.lower().strip(" .!") in ("stop", "berhenti", "batal", "cancel"):
+                self.guard.stop("You said stop")
                 return self.overlay.pill(None)
             self.send(text, self.cfg["send_screen"])
         except Exception as e:

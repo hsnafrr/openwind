@@ -41,22 +41,23 @@ const handlers = {
   state(s) {
     settings = s.settings; voiceOK = s.voice;
     for (const k of ["speak", "send_screen"]) $(k).checked = settings[k];
-    for (const k of ["model", "whisper_model", "preview_ms", "language", "voice"]) $(k).value = settings[k];
+    for (const k of ["model", "whisper_model", "preview_ms", "language", "voice", "quiet_s"]) $(k).value = settings[k];
     document.querySelectorAll("#mode button").forEach(b => { b.ariaPressed = String(b.dataset.mode === settings.mode); });
     setBusy(s.busy); if (s.busy) line(LABEL[s.task?.status] || "Working");
     handlers.pending(s.pending);
     if (!s.guard) notice("The emergency stop could not start, so OpenWind will not use your mouse. Restart OpenWind.", "");
   },
-  user(t) { live = trail = null; mute(); add(make("div", "me", t)); setBusy(true); line("Thinking"); },
+  queued(list) { $("queued").hidden = !list.length; $("queued").textContent = "Next: " + list.join(" · "); },
+  user(t) { worked = read = false; sentence = ""; held = null; live = trail = null; mute(); add(make("div", "me", t)); setBusy(true); line("Thinking"); },
   delta(t) { if (!live && !t.trim()) return; trail = null; if (!live) live = add(make("div", "ai", "")); live.textContent += t; talk(t); const b = $("talk"); b.scrollTop = b.scrollHeight; },
-  cut() { live = null; talk("", true); },
-  say(t) { say(t); },
-  level(v) { wind.level(v); $("mic").style.setProperty("--level", Math.min(1, v * 9)); },
+  cut() { live = null; worked = true; sentence = ""; },
+  level(v) { if (v > .01) heardYou(); wind.level(v); $("mic").style.setProperty("--level", Math.min(1, v * 9)); },
   mic(on) { listening(on); },
   partial(t) { if (!draft) draft = add(make("div", "me live", "")); draft.textContent = t; },
   heard(d) { spoken = d.language; mute(); hint(""); },
   notice(t) { mute(); hint(t); },
   step(s) {
+    worked = true;
     if (!trail) trail = add(make("ul", "steps"));
     const li = make("li", "", s.text); if (s.ms != null) li.append(make("time", "", (s.ms / 1000).toFixed(1) + " s"));
     trail.append(li); live = null; const b = $("talk"); b.scrollTop = b.scrollHeight;
@@ -65,6 +66,7 @@ const handlers = {
   status(s) { line(s.text || LABEL[s.status] || s.status); },
   memory(t) { add(make("p", "end", "Remembered: " + t)); },
   pending(p) {
+    if (pending && !p) held = null;  // answered, so the question need not be read any more
     pending = p; $("ask").hidden = !p;
     if (!p) { $("text").placeholder = "Type, or / for a skill"; return; }
     show("talk"); requestAnimationFrame(() => { $("talk").scrollTop = $("talk").scrollHeight; });
@@ -72,7 +74,7 @@ const handlers = {
     $("askwhy").textContent = q ? "OpenWind asks" : `Allow this? ${p.why[0].toUpperCase()}${p.why.slice(1)}.`;
     $("asktext").textContent = p.text; $("askbtns").hidden = q;
     if (q) { $("text").placeholder = "Your answer"; $("text").focus(); }
-    say(q ? p.text : (settings.language === "id" || settings.language === "auto" && spoken === "id") ? "Aku butuh izinmu dulu." : "I need your permission first.");
+    later(q ? p.text : (settings.language === "id" || settings.language === "auto" && spoken === "id") ? "Aku butuh izinmu dulu." : "I need your permission first.");
   },
   stopped(r) { hush(); line(r); },
   done(d) {
@@ -85,7 +87,9 @@ const handlers = {
       add(e);
     }
     if (d.error && /log ?in|authenticat|401/i.test(d.text)) checkAccount();
-    if (d.error || d.status === "CANCELLED") sentence = ""; else talk("", true);
+    if (d.error || d.status === "CANCELLED") { sentence = ""; held = null; }
+    else if (!d.actions && !d.quick) { if (worked && !read) utter(d.text); else talk("", true); }  // a plain answer to a question
+    else if (!d.more) later((d.text || (id() ? "Selesai." : d.status === "COMPLETED" ? "Done." : "I am not sure it worked. Please check.")) + (id() ? " Ada lagi?" : " What's next?"));
   },
 };
 const empty = $("empty");
@@ -102,14 +106,14 @@ async function send(text) {
   $("slash").hidden = true;
   if (pending?.kind === "question") { const id = pending.id; $("text").value = ""; add(make("div", "me", text)); return quiet(act("answer", { id, value: text })); }
   if (/^(stop|berhenti|hentikan|cancel|batal)[.! ]*$/i.test(text) && busy) { $("text").value = ""; return quiet(act("stop")); }
-  if (pending) return hint("Use the buttons to allow or refuse");
-  hush(); hint("");
+  if (pending && /^(yes|no|ok|okay|sure|allow|deny|ya|tidak|boleh|jangan)\b.{0,20}$/i.test(text)) return hint("Use the buttons to allow or refuse");
+  hush(); hint(""); heardYou();
   try { await act("send", { text, screen: settings.send_screen !== false }); $("text").value = ""; size(); } catch { /* hint already shown */ }
 }
 const size = () => { $("send").hidden = !$("text").value.trim(); const t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
 $("form").onsubmit = e => { e.preventDefault(); send($("text").value); };
 let woke = 0;
-$("text").oninput = () => { size(); slash(); if (Date.now() - woke > 60000) { woke = Date.now(); quiet(act("ready")); } };
+$("text").oninput = () => { heardYou(); size(); slash(); if (Date.now() - woke > 60000) { woke = Date.now(); quiet(act("ready")); } };
 $("text").onkeydown = e => {
   const items = [...$("slash").children], open = !$("slash").hidden && items.length, at = items.findIndex(i => i.ariaSelected === "true");
   if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -190,23 +194,37 @@ async function checkAccount() {
 
 // ---- speaking
 let sentence = "";
-function talk(t, end) {  // reads every sentence aloud as soon as it is complete, while the rest is still being written
+let worked = false, read = false, held = null, heldTimer = 0, heardAt = Date.now();
+const id = () => settings.language === "id" || (settings.language === "auto" && spoken === "id");
+const heardYou = () => { heardAt = Date.now(); };
+// Reads an answer aloud while the rest is still being written. While OpenWind works it says nothing:
+// the first sentence waits until a second one starts, because a command may still follow it.
+function talk(t, end) {
+  if (worked) return;
   sentence += t;
-  for (let m; (m = sentence.match(/^[\s\S]*?[.!?:](?=\s)|^[^\n]*\n/));) { utter(m[0]); sentence = sentence.slice(m[0].length); }
+  for (let m; (m = sentence.match(/^([\s\S]*?[.!?:])\s+(?=\S)/));) { read = true; utter(m[1]); sentence = sentence.slice(m[0].length); }
   if (end) { utter(sentence); sentence = ""; }
 }
-function say(text) { hush(); utter(text); }
+// Never interrupts: results and questions wait until the user has been silent for a while.
+function later(text) { held = text; clearTimeout(heldTimer); heldCheck(); }
+function heldCheck() {
+  if (!held) return;
+  const left = heardAt + (settings.quiet_s ?? 10) * 1000 - Date.now();
+  if (left > 0 || take || holding || (busy && !pending)) { heldTimer = setTimeout(heldCheck, Math.max(200, left)); return; }
+  const t = held; held = null; utter(t);
+}
 function utter(text) {
   text = text.trim();
   if (!settings.speak || !text) return;
-  const id = settings.language === "id" || (settings.language === "auto" && (spoken === "id" || /\b(yang|sudah|kamu|tidak|belum|dan|untuk|di|ini|itu|aku)\b/i.test(text)));
+  if (take || holding) { later(text); return; }  // you are talking
+  const local = settings.language === "id" || (settings.language === "auto" && (spoken === "id" || /\b(yang|sudah|kamu|tidak|belum|dan|untuk|di|ini|itu|aku)\b/i.test(text)));
   const u = new SpeechSynthesisUtterance(text.replace(/[*_#`]/g, "").slice(0, 700));
-  u.lang = id ? "id-ID" : "en-US";
-  const v = speechSynthesis.getVoices().filter(x => x.lang.replace("_", "-").startsWith(id ? "id" : "en-US"));
+  u.lang = local ? "id-ID" : "en-US";
+  const v = speechSynthesis.getVoices().filter(x => x.lang.replace("_", "-").startsWith(local ? "id" : "en-US"));
   const own = v.filter(x => x.localService);
   u.voice = settings.voice === "natural" ? v.find(x => /natural/i.test(x.name)) || v[0] : own.find(x => /zira|andika/i.test(x.name)) || own[0] || v[0];
   u.voice ||= null; u.rate = 1.1;
-  aloud = [...aloud, text].slice(-6); speechSynthesis.speak(u);
+  aloud = speechSynthesis.speaking ? [...aloud, text].slice(-6) : [text]; speechSynthesis.speak(u);
 }
 const hush = () => { sentence = ""; speechSynthesis.cancel(); };
 speechSynthesis.getVoices();
@@ -216,6 +234,7 @@ setTimeout(() => { const u = new SpeechSynthesisUtterance("ready"); u.volume = 0
 let line_in = null, holding = false, free = false, take = null, before = [], quietFor = 0, loud = 0, guess = null, over = false, aloud = [], floor = .004, echoUntil = 0;
 function listening(on) {
   $("mic").classList.toggle("on", on); wind.blow(on ? 1 : busy ? .8 : .25);
+  heardYou();
   if (on) { hush(); hint("Listening, release to send"); } else { $("mic").style.setProperty("--level", 0); hint(""); line(busy ? "Working" : "Writing down what you said"); }
 }
 function hold(on) {
@@ -258,7 +277,7 @@ function block(b) {
   const talking = Date.now() < echoUntil;
   const level = Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length);
   const voice = level > Math.max(.006, floor * 3.5);
-  if (voice) wind.level(level);
+  if (voice) { wind.level(level); if (!talking && (take || loud >= 3)) heardYou(); }
   if (!take) {
     if (!voice) floor = floor * .97 + level * .03;
     before = [...before, b].slice(-12); loud = voice ? loud + 1 : 0;
@@ -305,3 +324,4 @@ $("free").onchange = async e => {
 
 connect();
 checkAccount().catch(e => hint(e.message));
+$("quiet_s").onchange = e => quiet(act("settings", { quiet_s: Number(e.target.value) }));

@@ -49,6 +49,7 @@
     <label class="row"><span>Send my screen with each message</span><input type="checkbox" id="send_screen"></label>
     <label class="row"><span>Look</span><select id="theme"><option value="">Same as Windows</option><option value="day">Day</option><option value="night">Night</option></select></label>
     <label class="row"><span>Language for voice and replies</span><select id="language"><option value="en">English</option><option value="id">Indonesian</option><option value="auto">Whichever I speak</option></select></label>
+    <label class="row"><span>After work, speak once I am silent for</span><select id="quiet_s"><option value="0">0 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option></select></label>
     <label class="row"><span title="Natural starts about 1 s later and needs OpenWind to be reopened">Speaking voice</span><select id="voice"><option value="fast">Quick</option><option value="natural">Natural (online)</option></select></label>
     <label class="row"><span>Speech recognition</span><select id="whisper_model"><option value="base">Fast</option><option value="small">Accurate, slower</option></select></label>
     <label class="row"><span>Claude model</span><select id="model"><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option><option value="opus">Opus</option></select></label>
@@ -78,6 +79,7 @@
     <label><input type="checkbox" id="free"> Hands-free</label>
     <button id="new">New</button>
   </div>
+  <p id="queued" hidden></p>
   <p id="credit">Made by Hasan Aufar</p>
 </footer>
 <script src="/wind.js"></script>

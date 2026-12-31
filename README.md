@@ -9,14 +9,15 @@ It runs on your own computer with the Claude Code login you already have. There 
 > *You Ask, I Build*, by [Hasan Aufar](https://github.com/hsnafrr).
 > OpenWind is an independent project. It is not made by, or connected to, OpenAI or Anthropic.
 
-> **Status: early version (0.4).** Mouse, stop, permissions and voice are tested on a real desktop. The safety tests use a scripted model; a few short tasks were tested with the real Claude. Long everyday tasks have hardly been tried, so expect rough edges.
+> **Status: early version (0.5).** Mouse, stop, permissions and voice are tested on a real desktop. The safety tests use a scripted model; a few short tasks were tested with the real Claude. Long everyday tasks have hardly been tried, so expect rough edges.
 
 ## Why it feels quick
 
 - **Commands run while Claude is still writing.** Claude writes one short command per line, and each line runs the moment it is complete. Several steps fit in one reply, so there is no round trip for every click.
 - **Plain requests need no AI.** "Open Calculator", "scroll down", "new tab", "volume down" and "search fried rice on YouTube" run at once. Indonesian works too when you type it.
 - **It writes along while you talk.** When you let go of the key, the text is usually already there. Hands-free starts writing 0.16 s into a pause.
-- **It answers sentence by sentence.** The first sentence is read aloud while Claude is still writing the rest. Talk over it and it goes quiet.
+- **It does not interrupt.** It works in silence and speaks only after you have been quiet for 10 seconds, also when it needs to ask something. Change that in Settings. A plain question is answered at once.
+- **Keep talking.** Orders you give while it works wait in line and are done in order. For that use hands-free: touching the keyboard or mouse still stops it.
 - **No fixed pauses.** It goes on as soon as the screen has answered.
 - **Light when idle.** The Claude engine starts with OpenWind and closes after 15 quiet minutes, the voice model after 30.
 
@@ -29,7 +30,7 @@ Measured on an 8-thread laptop with a 1920x1200 screen:
 | "Open Calculator", until Calculator is in front | about 0.5 s |
 | Pasting 641 characters into Notepad, exactly | 0.5 s |
 | Hands-free, last word until it acts: "Open Calculator" | 0.5 to 0.7 s |
-| Hands-free, last word until Claude answers aloud | about 1.9 s |
+| Hands-free, last word until Claude answers a question aloud | about 1.7 to 1.9 s |
 | Hands-free, last word until Claude starts typing 12 x 8 | about 1.5 s |
 | Idle: CPU | 0% |
 | Idle, everything loaded: memory of OpenWind, panel and Claude Code | about 300 MB |

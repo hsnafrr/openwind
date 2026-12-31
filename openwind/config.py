@@ -19,6 +19,7 @@ DEFAULTS = {
     "whisper_model": "base",    # base is light, small is more accurate
     "language": "en",           # voice and replies: en, id, or auto = whichever you speak
     "voice": "fast",            # fast = a voice on this computer, natural = Microsoft's online voice
+    "quiet_s": 10,              # after work it speaks only when you have been silent this long
     "speak": True,
     "send_screen": True,
     "mode": "act",              # act = does it, guide = only points

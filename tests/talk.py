@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Hasan Aufar. Made by Hasan Aufar.
 # SPDX-License-Identifier: AGPL-3.0-only
 # Additional terms under section 7 apply, see NOTICE.md: keep "Made by Hasan Aufar" in the source and on the screen.
-"""From the last spoken word to the action and to the answer, in the real panel, hands-free.
+"""Hands-free in the real panel: acts at once, works in silence, queues new orders, speaks after 10 quiet seconds.
 
     python tests/talk.py            plain requests only, no model
     python tests/talk.py --claude   also asks the real Claude, with a made-up screen and no picture (uses a little of your plan)
@@ -26,9 +26,9 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 from openwind import __main__ as start, config, server, win  # noqa: E402
 from openwind.app import App  # noqa: E402
 
-SAY = [("Open Calculator.", False), ("Scroll down.", False)]  # the second one is said while the first answer is still being spoken
+SAY = [("Open Calculator.", False), ("Scroll down.", False)]
 if "--claude" in sys.argv:
-    SAY += [("What is the capital of Japan?", True), ("Open Calculator and type twelve times eight.", True)]
+    SAY += [("What is the capital of Japan?", True), ("Open Calculator and type twelve times eight.", True), ("Scroll down.", False)]
 home, bad, now = Path(os.environ["OPENWIND_HOME"]), [], time.perf_counter
 script = "Add-Type -AssemblyName System.Speech;$f=New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,[System.Speech.AudioFormat.AudioChannel]::Mono);$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
 script += "".join(f"$s.SetOutputToWaveFile('{home / f'{i}.wav'}',$f);$s.Speak('{t}');" for i, (t, _) in enumerate(SAY)) + "$s.Dispose()"
@@ -79,9 +79,18 @@ class Person:
 
 server.Mic = Person
 app = App({**config.DEFAULTS, "port": PORT, "send_screen": False})
-marks = {}
+marks, acts, done, spoken = {}, [], [], []
+real_finish = app.finish
+
+
+def finish(run, *a, **k):
+    real_finish(run, *a, **k)
+    done.append((now(), run.text, app.task["status"]))
+
+
+app.finish = finish
 real_run, real_describe = app.hands.run, app.hands.describe
-app.hands.run = lambda line: (marks.setdefault("act", now()), marks.setdefault("lines", []).append(line), real_run(line))[2]
+app.hands.run = lambda line: (acts.append((now(), line)), real_run(line))[1]
 app.hands.describe = lambda: real_describe() if win.foreground()["title"] == "Calculator" else 'Front window: "Demo" (demo.exe)\n#1 button "Demo button"'
 real_hear = app.ear.hear
 
@@ -119,7 +128,7 @@ with sync_playwright() as p:
     page = web.contexts[0].pages[0]
     page.wait_for_function("speechSynthesis.getVoices().length > 0")
     page.wait_for_timeout(3000)
-    page.expose_function("spoke", lambda text, at: marks.setdefault("spoke", (now(), text)) if at == "start" else marks.update(problem=at))
+    page.expose_function("spoke", lambda text, at: spoken.append((now(), text)) if at == "start" else bad.append(f"voice: {at}"))
     page.evaluate("""() => { const real = speechSynthesis.speak.bind(speechSynthesis);
         speechSynthesis.speak = u => { u.volume = 0; u.addEventListener("start", () => spoke(u.text, "start"));
           u.addEventListener("error", e => e.error !== "canceled" && e.error !== "interrupted" && spoke(u.text, e.error)); real(u); }; }""")
@@ -132,21 +141,52 @@ with sync_playwright() as p:
     state = page.evaluate("[free, !!line_in, document.getElementById('hint')?.textContent]")
     if state[:2] != [True, True]:
         print("FAIL hands-free did not start", state)
-    for i, (text, model) in enumerate(SAY):
-        marks.clear()
-        app.finished.wait(20)
+
+    def say(i):
         Person.ended, Person.speech = 0, sound(i)
-        limit = now() + 25
-        while now() < limit and not (Person.ended and app.task and app.finished.is_set() and "id" in app.task and marks.get("task") != app.task["id"] and (marks.get("act") or marks.get("spoke"))):
+        while not Person.ended:
+            page.wait_for_timeout(10)
+        return Person.ended
+
+    def until(test, seconds):
+        end = now() + seconds
+        while now() < end and not test():
             page.wait_for_timeout(20)
-        page.wait_for_timeout(900)
-        after = lambda t: "-" if t is None else f"{t - Person.ended:.2f} s"  # noqa: E731
-        spoke = marks.get("spoke")
-        ok = bool(marks.get("act") or spoke) and "problem" not in marks and (model or i or bool(spoke))
-        bad += [] if ok else [text]
-        print("PASS" if ok else "FAIL", text)
-        print(f"       acts after {after(marks.get('act'))}, speaks after {after(spoke and spoke[0])}: {spoke[1] if spoke else ''!r}")
-        print(f"       writing took {marks.get('wrote')} s, {app.task and app.task['status']}, {marks.get('lines', [])} {marks.get('problem', '')}", flush=True)
+        return test()
+
+    def check(name, ok, note=""):
+        print("PASS" if ok else "FAIL", name, f"  {note}", flush=True)
+        bad.extend([] if ok else [name])
+
+    def quiet_then_speaks(name, last, count):
+        """Nothing is said while the user talks or OpenWind works; one line comes after ten quiet seconds."""
+        until(lambda: len(done) >= count, 25)
+        until(lambda: spoken, 14)
+        page.wait_for_timeout(700)
+        from_last = [round(t - last, 1) for t, _ in spoken]
+        check(name, len(spoken) == 1 and from_last[0] >= 9.8 and spoken[0][0] >= done[-1][0] and spoken[0][0] - max(last, done[-1][0]) < 11.5, f"{from_last} s after the last word: {[x for _, x in spoken]}")
+
+    first = say(0)
+    check("acts at once", until(lambda: acts, 5), acts and f"{acts[0][0] - first:.2f} s, {acts[0][1]}")
+    page.wait_for_timeout(1500)
+    last = say(1)
+    until(lambda: len(acts) > 1, 5)
+    check("and again", len(acts) > 1, len(acts) > 1 and f"{acts[1][0] - last:.2f} s, {acts[1][1]}")
+    quiet_then_speaks("does not interrupt, speaks after 10 quiet seconds", last, 2)
+    if len(SAY) > 2:
+        page.wait_for_timeout(1500)
+        for box in (acts, done, spoken):
+            box.clear()
+        last = say(2)
+        check("answers a question right away", until(lambda: spoken, 9), f"{spoken and (round(spoken[0][0] - last, 2), spoken[0][1])} {[x[1:] for x in done]} {[x[1] for x in acts]} heard {marks.get('wrote')} " + str(page.evaluate("[held, worked, !!take, sentence]")))
+        page.wait_for_timeout(3500)
+        for box in (acts, done, spoken):
+            box.clear()
+        say(3)
+        until(lambda: app.guard.busy, 5)
+        last = say(4)  # a second order while the first is running
+        quiet_then_speaks("two orders: works in silence, then speaks once", last, 2)
+        check("did both, in order", [x[2] for x in done] == ["COMPLETED", "COMPLETED"] and "alculator" in done[0][1] and "croll" in done[1][1], f"{done and [x[1:] for x in done]} {[x[1] for x in acts]}")
 print("ALL PASSED" if not bad else f"{len(bad)} FAILED: {bad}", flush=True)
 clean()
 os._exit(bool(bad))

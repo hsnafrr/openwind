@@ -125,7 +125,9 @@ class Guard:
         if self.armed:
             return
         end = time.monotonic() + limit
-        while time.monotonic() - self.last_human < still:
+        while self.talking or time.monotonic() - self.last_human < still:
+            if self.talking:
+                end = time.monotonic() + limit  # let them finish their sentence
             if time.monotonic() > end:
                 raise Stopped("You are still using the mouse")
             self.sleep(0.02)
